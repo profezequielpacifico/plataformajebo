@@ -17,6 +17,7 @@ router.get('/:id/clock', authenticate, [
 router.post('/:id/events', authenticate, operarPartido, [
   param('id').isInt().withMessage('Partido inválido'),
   body('id_equipo').isInt().withMessage('Equipo es requerido'),
+  body('tipo_evento').optional().isIn(['ANOTACION', 'OUT']).withMessage('Tipo de evento inválido'),
   body('idempotency_key').optional().isString().isLength({ max: 64 })
     .withMessage('Clave de idempotencia inválida')
 ], validate, eventoController.registrar);

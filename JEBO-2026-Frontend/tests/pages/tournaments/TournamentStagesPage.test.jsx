@@ -102,6 +102,47 @@ describe('TournamentStagesPage', () => {
     await waitFor(() => expect(stageInstanceService.finalizar).toHaveBeenCalledWith(10, [2]));
   });
 
+  it('el aviso de empate en el corte pide definirlo por sorteo', async () => {
+    await abrirZona(detalleEmpatado);
+    expect(screen.getByText(/Sorteo: elegí el ganador/)).toBeInTheDocument();
+  });
+
+  it('muestra bajo el estado el criterio que desempató a cada equipo', async () => {
+    await abrirZona({
+      ...detalleEmpatado,
+      tabla: [
+        fila(1, 'Equipo A', { empatado: false, clasificado: true, criterio_desempate: 'DIRECTO' }),
+        fila(2, 'Equipo B', { empatado: false, posicion: 2, criterio_desempate: 'SORTEO' }),
+        fila(3, 'Equipo C', { empatado: false, posicion: 3, criterio_desempate: null }),
+        fila(4, 'Equipo D', { empatado: false, posicion: 4, criterio_desempate: 'OUTS' })
+      ],
+      empate_en_corte: false,
+      empatados: []
+    });
+    expect(screen.getByText('por enfrentamiento directo')).toBeInTheDocument();
+    expect(screen.getByText('por sorteo')).toBeInTheDocument();
+    expect(screen.getByText('por más outs realizados')).toBeInTheDocument();
+    expect(screen.queryAllByText(/^por /)).toHaveLength(3);
+  });
+
+  it.each([
+    ['Mini Vóley', 'A_FAVOR', 'por más sets a favor'],
+    ['Mini Vóley', 'MENOS_PUNTOS_EN_CONTRA', 'por menos puntos en contra'],
+    ['Ringosport', 'DIFERENCIA', 'por diferencia de períodos'],
+    ['Ringosport', 'DIFERENCIA_PUNTOS', 'por diferencia de puntos'],
+    ['Softbol', 'MENOS_EN_CONTRA', 'por menos carreras en contra'],
+    ['Fútbol', 'MENOS_EN_CONTRA', 'por menos goles en contra']
+  ])('en %s el criterio %s se lee "%s"', async (disciplina, criterio, texto) => {
+    stageInstanceService.getPorTorneo.mockResolvedValue({ torneo: { ...torneo, disciplina_nombre: disciplina }, etapas: [etapa()] });
+    await abrirZona({
+      ...detalleEmpatado,
+      tabla: [fila(1, 'Equipo A', { empatado: false, criterio_desempate: criterio }), fila(2, 'Equipo B', { empatado: false, posicion: 2 })],
+      empate_en_corte: false,
+      empatados: []
+    });
+    expect(screen.getByText(texto)).toBeInTheDocument();
+  });
+
   it('avisa si faltan encuentros', async () => {
     await abrirZona({ ...detalleEmpatado, pendientes: 2, empate_en_corte: false, empatados: [] });
     expect(screen.getByText(/Faltan 2 encuentro/)).toBeInTheDocument();

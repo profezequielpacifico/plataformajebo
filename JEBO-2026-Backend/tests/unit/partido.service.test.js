@@ -12,6 +12,8 @@ jest.mock('../../src/repositories', () => ({
     create: jest.fn(),
     update: jest.fn(),
     cerrarResultado: jest.fn(),
+    marcarNoPresentacion: jest.fn(),
+    outsPorEquipo: jest.fn(),
     updateStatus: jest.fn(),
     delete: jest.fn(),
     fechaDeHoy: jest.fn()
@@ -915,6 +917,82 @@ describe('partido.service', () => {
 
       expect(r.periodos.resumen.enJuego).toBe(2);
       expect(r.partido).toMatchObject({ marcador_por_periodos: true, nombre_periodo: 'Set', resultado_cargado: false });
+    });
+  });
+
+  describe('marcarNoPresentacion', () => {
+    const softbol = (over = {}) => partidoBase({ marcador_no_presentacion: 11, puntos_local: 0, puntos_visitante: 0, ...over });
+
+    beforeEach(() => {
+      SR.findByPartido.mockResolvedValue([ARBITRO]);
+      PR.marcarNoPresentacion.mockResolvedValue({ id_partido: 1 });
+      PR.cerrarResultado.mockResolvedValue(softbol({ estado: ESTADOS_PARTIDO.FINALIZADO, goles_local: 11, goles_visitante: 0 }));
+    });
+
+    it('da el partido por finalizado con el marcador de no presentación y recalcula posiciones', async () => {
+      PR.findById.mockResolvedValue(softbol());
+
+      const r = await partidoService.marcarNoPresentacion(1, '101', CTX_ARBITRO);
+
+      expect(PR.marcarNoPresentacion).toHaveBeenCalledWith(1, 101, knexMock);
+      expect(PR.cerrarResultado).toHaveBeenCalledWith(1, knexMock);
+      expect(RR.finalizar).toHaveBeenCalledWith(1);
+      expect(PoR.recalcular).toHaveBeenCalledWith(10, null);
+      expect(bitacoraService.log).toHaveBeenCalledWith(expect.objectContaining({
+        action: 'MARCAR_NO_PRESENTACION',
+        detail: { id_equipo_ausente: 101, goles_local: 11, goles_visitante: 0 }
+      }));
+      expect(r.goles_local).toBe(11);
+    });
+
+    it.each([
+      ['la disciplina no tiene resultado por no presentación', { marcador_no_presentacion: null }, 102, /no tiene resultado por no presentación/],
+      ['el partido ya está finalizado', { estado: ESTADOS_PARTIDO.FINALIZADO }, 101, /finalizado/],
+      ['el resultado ya está cerrado', { resultado_cargado: true }, 101, /resultado del partido ya está cerrado/],
+      ['ya hay anotaciones', { puntos_local: 1 }, 101, /ya tiene anotaciones/],
+      ['el equipo no juega el partido', {}, 555, /no juega este partido/]
+    ])('rechaza si %s', async (_caso, over, ausente, mensaje) => {
+      PR.findById.mockResolvedValue(softbol(over));
+      await expect(partidoService.marcarNoPresentacion(1, ausente, CTX_ARBITRO)).rejects.toThrow(mensaje);
+      expect(PR.marcarNoPresentacion).not.toHaveBeenCalled();
+    });
+
+    it('rechaza si el partido cambió mientras tanto', async () => {
+      PR.findById.mockResolvedValue(softbol());
+      PR.marcarNoPresentacion.mockResolvedValue(undefined);
+      await expect(partidoService.marcarNoPresentacion(1, 101, CTX_ARBITRO)).rejects.toBeInstanceOf(BusinessError);
+      expect(PR.cerrarResultado).not.toHaveBeenCalled();
+    });
+
+    it('el partido en vivo dice si registra outs, cuántos lleva cada equipo y quién faltó', async () => {
+      PR.findById.mockResolvedValue(softbol({ registra_outs: true, id_equipo_ausente: null }));
+      PR.outsPorEquipo.mockResolvedValue([{ id_equipo: 101, outs: '4' }]);
+      RR.segundosActuales.mockResolvedValue({ reloj_estado: 'PENDIENTE', segundos_actuales: 0 });
+      PS.estado.mockResolvedValue(null);
+      knexMock.raw.mockReturnValueOnce(Promise.resolve({ rows: [{ server_time: '2026-12-01T12:00:00Z' }] }));
+
+      const r = await partidoService.findLive(1, CTX_ARBITRO);
+
+      expect(r.partido).toMatchObject({ registra_outs: true, marcador_no_presentacion: 11, id_equipo_ausente: null });
+      expect(r.outs).toEqual({ local: 0, visitante: 4 });
+    });
+
+    it('sin outs en la disciplina no los cuenta', async () => {
+      PR.findById.mockResolvedValue(partidoBase());
+      RR.segundosActuales.mockResolvedValue({ reloj_estado: 'PENDIENTE', segundos_actuales: 0 });
+      PS.estado.mockResolvedValue(null);
+      knexMock.raw.mockReturnValueOnce(Promise.resolve({ rows: [{ server_time: '2026-12-01T12:00:00Z' }] }));
+
+      const r = await partidoService.findLive(1, CTX_ARBITRO);
+
+      expect(r.outs).toBeNull();
+      expect(PR.outsPorEquipo).not.toHaveBeenCalled();
+    });
+
+    it('un arbitro no asignado no puede', async () => {
+      PR.findById.mockResolvedValue(softbol());
+      SR.findByPartido.mockResolvedValue([{ id_usuario: 99 }]);
+      await expect(partidoService.marcarNoPresentacion(1, 101, CTX_ARBITRO)).rejects.toBeInstanceOf(ForbiddenError);
     });
   });
 });

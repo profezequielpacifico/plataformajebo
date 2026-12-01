@@ -31,7 +31,7 @@ module.exports = {
       .where('e.id_evento', id_evento)
       .first(),
 
-  registrar: async (knexTx, { id_partido, id_equipo, id_usuario_arbitro, registrado_por, idempotency_key, numero_periodo }) =>
+  registrar: async (knexTx, { id_partido, id_equipo, tipo_evento = 'ANOTACION', id_usuario_arbitro, registrado_por, idempotency_key, numero_periodo }) =>
     knexTx.raw(
       `
       WITH reloj AS (
@@ -57,7 +57,7 @@ module.exports = {
         idempotency_key, estado, numero_periodo
       )
       SELECT
-        ?, numero.n, 'ANOTACION', ?, ?, ?,
+        ?, numero.n, ?, ?, ?, ?,
         reloj.segundos, ?, 'CONFIRMADO', ?
       FROM reloj, numero
       RETURNING *
@@ -66,6 +66,7 @@ module.exports = {
         id_partido,
         id_partido,
         id_partido,
+        tipo_evento,
         id_equipo,
         id_usuario_arbitro,
         registrado_por,
