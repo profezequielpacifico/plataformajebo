@@ -57,6 +57,10 @@ router.put('/:id', authenticate, requireAdminOrAbove,
 
 router.patch('/:id/result', authenticate, operarPartido, [], validate, partidoController.updateResult);
 
+router.patch('/:id/no-presentacion', authenticate, operarPartido, [
+  body('id_equipo_ausente').isInt().withMessage('Equipo ausente es requerido')
+], validate, partidoController.marcarNoPresentacion);
+
 router.patch('/:id/status', authenticate, operarPartido, [
   body('estado').isIn(ESTADOS_VALIDOS).withMessage('Estado inválido')
 ], validate, partidoController.updateStatus);

@@ -1,4 +1,6 @@
 const knex = require('../../src/config/knex');
+const { PartidoRepository, EventoRepository } = require('../../src/repositories');
+const etapaInstanciaService = require('../../src/services/etapa-instancia.service');
 
 describe('Softbol: no presentación y outs en las vistas - Integración', () => {
   let trx;
@@ -45,7 +47,10 @@ describe('Softbol: no presentación y outs en las vistas - Integración', () => 
       { id_partido: jugado, numero_evento: 6, id_equipo: b, tipo_evento: 'OUT' },
       { id_partido: jugado, numero_evento: 7, id_equipo: b, tipo_evento: 'OUT', estado: 'ANULADO' }
     ]);
-    ids = { a, b, instancia, jugado, faltaLocal, faltaVisitante };
+    const pendiente = await partido({});
+    const conCarrera = await partido({});
+    await trx('evento_partido').insert({ id_partido: conCarrera, numero_evento: 1, id_equipo: a });
+    ids = { a, b, instancia, jugado, faltaLocal, faltaVisitante, pendiente, conCarrera };
   });
 
   afterAll(async () => {
@@ -71,5 +76,29 @@ describe('Softbol: no presentación y outs en las vistas - Integración', () => 
   it('la tabla de la instancia suma los outs confirmados de partidos finalizados', async () => {
     const filas = await trx('v_posicion_instancia').where('id_etapa_instancia', ids.instancia).orderBy('id_equipo');
     expect(filas.map((f) => [Number(f.outs), Number(f.gf), Number(f.gc)])).toEqual([[2, 1, 13], [1, 13, 1]]);
+  });
+
+  it('el repositorio da por no presentación un partido sin anotaciones y lo sella 11 a 0', async () => {
+    expect(await PartidoRepository.marcarNoPresentacion(ids.pendiente, ids.a, trx)).toBeTruthy();
+    const sellado = await PartidoRepository.cerrarResultado(ids.pendiente, trx);
+    expect([sellado.estado, sellado.goles_local, sellado.goles_visitante, sellado.resultado_cargado]).toEqual(['Finalizado', 0, 11, true]);
+  });
+
+  it('el repositorio no da por no presentación un partido con anotaciones', async () => {
+    expect(await PartidoRepository.marcarNoPresentacion(ids.conCarrera, ids.a, trx)).toBeUndefined();
+  });
+
+  it('registra outs en el ledger y los cuenta por equipo', async () => {
+    await EventoRepository.registrar(trx, {
+      id_partido: ids.conCarrera, id_equipo: ids.b, tipo_evento: 'OUT', id_usuario_arbitro: null, registrado_por: null
+    });
+    const evento = await trx('evento_partido').where({ id_partido: ids.conCarrera, tipo_evento: 'OUT' }).first();
+    expect(evento.numero_evento).toBe(2);
+    expect(await PartidoRepository.outsPorEquipo(ids.conCarrera, trx)).toEqual([{ id_equipo: ids.b, outs: '1' }]);
+  });
+
+  it('la tabla de la instancia trae los outs para desempatar', async () => {
+    const tabla = await etapaInstanciaService._tabla(ids.instancia, { criterios_disciplina: ['PUNTOS', 'OUTS'] }, 'LIGA', trx);
+    expect(tabla.find((f) => f.id_equipo === ids.a).outs).toBe(2);
   });
 });
