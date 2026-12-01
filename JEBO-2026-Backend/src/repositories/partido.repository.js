@@ -23,6 +23,8 @@ function baseQuery() {
       'd.marcador_por_periodos',
       'd.nombre_periodo',
       'd.max_periodos',
+      'd.registra_outs',
+      'd.marcador_no_presentacion',
       knex.raw("COALESCE(fc.fecha::text, '') as fecha"),
       knex.raw("COALESCE(hc.hora_inicio::text, '') as hora"),
       knex.raw("(SELECT COALESCE(json_agg(json_build_object('id', u.id_usuario, 'nombre', u.nombre, 'rol', sp.rol)), '[]'::json) FROM staff_partido sp JOIN usuario u ON sp.id_usuario = u.id_usuario WHERE sp.id_partido = p.id_partido) as arbitros"),
@@ -124,6 +126,23 @@ module.exports = {
   fechaDeHoy: () => knex.raw(
     "SELECT (now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date::text AS hoy"
   ).then(r => r.rows[0].hoy),
+  outsPorEquipo: (id, db = knex) => db('evento_partido')
+    .where({ id_partido: id, tipo_evento: 'OUT', estado: 'CONFIRMADO' })
+    .groupBy('id_equipo')
+    .select('id_equipo', db.raw('count(*) AS outs')),
+  marcarNoPresentacion: (id, idEquipoAusente, db = knex) => db('partido')
+    .where('id_partido', id)
+    .whereNot('estado', 'Finalizado')
+    .where('resultado_cargado', false)
+    .whereNotExists(function sinAnotaciones() {
+      this.select(1).from('evento_partido as e')
+        .whereRaw('e.id_partido = partido.id_partido')
+        .where('e.estado', 'CONFIRMADO')
+        .where('e.tipo_evento', 'ANOTACION');
+    })
+    .update({ id_equipo_ausente: idEquipoAusente, estado: 'Finalizado', actualizado_en: db.fn.now() })
+    .returning('id_partido')
+    .then((r) => r[0]),
   cerrarResultado: (id, db = knex) => db.raw(`
     UPDATE partido p
     SET goles_local     = COALESCE(m.puntos_local, 0),

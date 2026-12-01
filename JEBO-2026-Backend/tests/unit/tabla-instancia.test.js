@@ -206,3 +206,18 @@ describe('criteriosFinales', () => {
     expect(criteriosFinales(tabla, corte)).toEqual({ 11: 'DIRECTO', 12: 'DIRECTO', 13: 'SORTEO', 14: 'SORTEO' });
   });
 });
+
+describe('ordenarTabla con las reglas de softbol', () => {
+  const SOFTBOL = ['PUNTOS', 'DIRECTO', 'MENOS_EN_CONTRA', 'OUTS', 'A_FAVOR', 'DIFERENCIA'];
+  const equipo = (id, gf, gc, outs) => ({ id_equipo: id, puntos: 4, gf, gc, outs });
+
+  it('entre tres empatados decide primero quien recibió menos carreras', () => {
+    const tabla = ordenarTabla([equipo(1, 20, 9, 30), equipo(2, 5, 4, 10), equipo(3, 12, 6, 20)], { criterios: SOFTBOL });
+    expect(tabla.map((f) => [f.id_equipo, f.criterio_desempate])).toEqual([[2, 'MENOS_EN_CONTRA'], [3, 'MENOS_EN_CONTRA'], [1, 'MENOS_EN_CONTRA']]);
+  });
+
+  it('con las mismas carreras en contra deciden los outs antes que las carreras a favor', () => {
+    const tabla = ordenarTabla([equipo(1, 20, 5, 10), equipo(2, 8, 5, 18), equipo(3, 9, 5, 12)], { criterios: SOFTBOL });
+    expect(tabla.map((f) => [f.id_equipo, f.criterio_desempate])).toEqual([[2, 'OUTS'], [3, 'OUTS'], [1, 'OUTS']]);
+  });
+});

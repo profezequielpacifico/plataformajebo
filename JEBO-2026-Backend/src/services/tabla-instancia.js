@@ -3,6 +3,7 @@ const CRITERIOS_MARCADOR = {
   DIFERENCIA: (f) => (Number(f.gf) || 0) - (Number(f.gc) || 0),
   A_FAVOR: (f) => Number(f.gf) || 0,
   MENOS_EN_CONTRA: (f) => -(Number(f.gc) || 0),
+  OUTS: (f) => Number(f.outs) || 0,
   DIRECTO: null
 };
 

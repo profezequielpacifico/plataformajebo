@@ -113,14 +113,16 @@ describe('TournamentStagesPage', () => {
       tabla: [
         fila(1, 'Equipo A', { empatado: false, clasificado: true, criterio_desempate: 'DIRECTO' }),
         fila(2, 'Equipo B', { empatado: false, posicion: 2, criterio_desempate: 'SORTEO' }),
-        fila(3, 'Equipo C', { empatado: false, posicion: 3, criterio_desempate: null })
+        fila(3, 'Equipo C', { empatado: false, posicion: 3, criterio_desempate: null }),
+        fila(4, 'Equipo D', { empatado: false, posicion: 4, criterio_desempate: 'OUTS' })
       ],
       empate_en_corte: false,
       empatados: []
     });
     expect(screen.getByText('por enfrentamiento directo')).toBeInTheDocument();
     expect(screen.getByText('por sorteo')).toBeInTheDocument();
-    expect(screen.queryAllByText(/^por /)).toHaveLength(2);
+    expect(screen.getByText('por más outs realizados')).toBeInTheDocument();
+    expect(screen.queryAllByText(/^por /)).toHaveLength(3);
   });
 
   it('avisa si faltan encuentros', async () => {

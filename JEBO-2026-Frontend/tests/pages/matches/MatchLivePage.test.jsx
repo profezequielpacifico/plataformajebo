@@ -14,7 +14,8 @@ vi.mock('../../../src/services/matchService.js', () => ({
     clockAction: vi.fn(),
     updateResult: vi.fn(),
     closePeriod: vi.fn(),
-    openPeriod: vi.fn()
+    openPeriod: vi.fn(),
+    markNoShow: vi.fn()
   }
 }));
 
@@ -36,6 +37,7 @@ const LIVE = (over = {}) => ({
       ...(over.equipos || {})
     },
     arbitros: over.arbitros || [{ id: 3, nombre: 'Ruiz', rol: 'PRINCIPAL' }],
+    outs: over.outs ?? null,
     marcador: { local: 1, visitante: 0, ...(over.marcador || {}) },
     reloj: {
       estado: 'EN_CURSO',
@@ -606,6 +608,72 @@ describe('MatchLivePage', () => {
       renderPage();
       expect(await screen.findByRole('button', { name: /Cerrar resultado 1 - 0/ })).toBeInTheDocument();
       expect(screen.queryByTestId('set-en-juego')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('softbol', () => {
+    const SOFTBOL = (over = {}) => LIVE({
+      ...over,
+      partido: { disciplina_nombre: 'Softbol', registra_outs: true, marcador_no_presentacion: 11, ...(over.partido || {}) },
+      outs: over.outs ?? { local: 2, visitante: 5 }
+    });
+
+    it('registra un out al equipo que lo hizo y muestra cuántos lleva cada uno', async () => {
+      const user = userEvent.setup();
+      matchService.getLive.mockResolvedValue(SOFTBOL());
+      renderPage();
+      await esperarCarga();
+
+      expect(screen.getByText('Outs: Local FC 2 · Visitante FC 5')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Out de Visitante FC' }));
+
+      await waitFor(() => expect(matchService.createEvent).toHaveBeenCalledTimes(1));
+      expect(matchService.createEvent.mock.calls[0][1]).toMatchObject({ id_equipo: 20, tipo_evento: 'OUT' });
+    });
+
+    it('en el historial un out se distingue de una carrera', async () => {
+      matchService.getLive.mockResolvedValue(SOFTBOL());
+      matchService.getEvents.mockResolvedValue(EVENTOS([EVENTO({ tipo_evento: 'OUT', equipo_nombre: 'Visitante FC' })]));
+      renderPage();
+      await esperarCarga();
+      expect(await screen.findByText('Visitante FC · out')).toBeInTheDocument();
+    });
+
+    it('una disciplina sin outs no ofrece el botón', async () => {
+      renderPage();
+      await esperarCarga();
+      expect(screen.queryByRole('button', { name: /^Out de/ })).not.toBeInTheDocument();
+    });
+
+    it('da el partido por no presentación después de confirmar', async () => {
+      const user = userEvent.setup();
+      matchService.markNoShow.mockResolvedValue({ data: {} });
+      matchService.getLive.mockResolvedValue(SOFTBOL({ partido: { estado: 'Programado' }, marcador: { local: 0, visitante: 0 } }));
+      renderPage();
+      await esperarCarga();
+
+      await user.click(screen.getByRole('button', { name: 'No se presentó Local FC' }));
+      expect(screen.getByText(/Visitante FC gana 11 a 0/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Confirmar no presentación' }));
+
+      await waitFor(() => expect(matchService.markNoShow).toHaveBeenCalledWith(7, 10));
+    });
+
+    it('no ofrece la no presentación si ya hay carreras', async () => {
+      matchService.getLive.mockResolvedValue(SOFTBOL({ marcador: { local: 1, visitante: 0 } }));
+      renderPage();
+      await esperarCarga();
+      expect(screen.queryByRole('button', { name: /No se presentó/ })).not.toBeInTheDocument();
+    });
+
+    it('avisa cuando el partido se ganó por no presentación', async () => {
+      matchService.getLive.mockResolvedValue(SOFTBOL({
+        partido: { estado: 'Finalizado', resultado_cargado: true, id_equipo_ausente: 20 },
+        marcador: { local: 11, visitante: 0 }
+      }));
+      renderPage();
+      await esperarCarga();
+      expect(screen.getByText('Ganado por no presentación de Visitante FC')).toBeInTheDocument();
     });
   });
 });

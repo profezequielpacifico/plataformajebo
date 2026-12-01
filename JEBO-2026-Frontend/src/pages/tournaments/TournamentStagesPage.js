@@ -75,6 +75,7 @@ const CRITERIOS_DESEMPATE = {
     DIFERENCIA: 'diferencia de goles',
     A_FAVOR: 'goles a favor',
     MENOS_EN_CONTRA: 'menos goles en contra',
+    OUTS: 'más outs realizados',
     SORTEO: 'sorteo'
 };
 

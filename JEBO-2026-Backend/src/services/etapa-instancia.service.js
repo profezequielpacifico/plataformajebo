@@ -288,7 +288,8 @@ class EtapaInstanciaService {
         pp: Number(fila.pp) || 0,
         gf: Number(fila.gf) || 0,
         gc: Number(fila.gc) || 0,
-        puntos: Number(fila.puntos) || 0
+        puntos: Number(fila.puntos) || 0,
+        outs: Number(fila.outs) || 0
       };
     });
   }
