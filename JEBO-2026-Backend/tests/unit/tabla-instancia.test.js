@@ -87,6 +87,14 @@ describe('ordenarTabla con las reglas de básquet 3x3', () => {
     expect(tabla.map((f) => f.criterio_desempate)).toEqual([null, null, null]);
   });
 
+  it('los que siguen empatados entre ellos no heredan el criterio que los separó del resto', () => {
+    const fila = (id, gf, gc) => ({ id_equipo: id, puntos: 1, gf, gc });
+    const tabla = ordenarTabla([fila(1, 0, 2), fila(2, 1, 1), fila(3, 1, 1), fila(4, 0, 1)], { criterios: ['PUNTOS', 'DIFERENCIA', 'A_FAVOR'] });
+    expect(tabla.map((f) => [f.id_equipo, f.posicion, f.empatado, f.criterio_desempate])).toEqual([
+      [2, 1, true, null], [3, 1, true, null], [4, 3, false, 'DIFERENCIA'], [1, 4, false, 'DIFERENCIA']
+    ]);
+  });
+
   it('un equipo que no estaba empatado en puntos no lleva criterio', () => {
     const tabla = ordenar([fila(1, 6, 0, 0), fila(2, 4, 0, 0)]);
     expect(tabla.map((f) => f.criterio_desempate)).toEqual([null, null]);

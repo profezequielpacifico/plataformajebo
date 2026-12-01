@@ -71,7 +71,7 @@ const resolverGrupo = (grupo, criterios, enfrentamientos, desde) => {
     const partes = partirPor(grupo, CRITERIOS_MARCADOR[criterio]);
     if (partes.length === 1) continue;
     return partes.flatMap((parte) => resolverGrupo(parte, criterios, enfrentamientos, 0)
-      .map((b) => ({ ...b, criterio: b.criterio || criterio })));
+      .map((b) => ({ ...b, criterio: b.criterio || (b.empatado ? null : criterio) })));
   }
   return [bloque(grupo.slice().sort(porId), null, true)];
 };
