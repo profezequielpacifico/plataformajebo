@@ -222,7 +222,7 @@ function TablaEventos({ eventos, anotacion, offset, busy, onAnular, conSets, anu
         eventos.map(ev => h(TableRow, { key: ev.id_evento },
             h(TableCell, { style: { color: '#9ca3af' } }, `#${ev.numero_evento}`),
             conSets ? h(TableCell, null, ev.numero_periodo == null ? '—' : String(ev.numero_periodo)) : null,
-            h(TableCell, null, ev.equipo_nombre || '—'),
+            h(TableCell, null, ev.tipo_evento === 'OUT' ? `${ev.equipo_nombre || '—'} · out` : (ev.equipo_nombre || '—')),
             h(TableCell, { style: { fontVariantNumeric: 'tabular-nums' } },
                 ev.segundos_partido == null ? '—' : formatearReloj(ev.segundos_partido)),
             h(TableCell, null, columnaQuien(ev)),
@@ -261,6 +261,7 @@ export function MatchLivePage({ matchId, onNavigate, user }) {
     const [anulando, setAnulando] = useState(null);
     const [motivo, setMotivo] = useState('');
     const [sellando, setSellando] = useState(false);
+    const [ausente, setAusente] = useState(null);
 
     const segundos = useRelojLocal(live?.reloj, relojBase);
 
@@ -291,6 +292,23 @@ export function MatchLivePage({ matchId, onNavigate, user }) {
             idempotency_key: nuevaClave()
         })
     );
+
+    const registrarOut = (idEquipo) => correr(
+        () => matchService.createEvent(matchId, {
+            id_equipo: idEquipo,
+            tipo_evento: 'OUT',
+            idempotency_key: nuevaClave()
+        })
+    );
+
+    const confirmarNoPresentacion = () => {
+        const objetivo = ausente;
+        setAusente(null);
+        correr(
+            () => matchService.markNoShow(matchId, objetivo.id),
+            'Partido dado por no presentación'
+        );
+    };
 
     const accionReloj = (accion) => correr(
         () => matchService.clockAction(matchId, accion),
@@ -358,6 +376,12 @@ export function MatchLivePage({ matchId, onNavigate, user }) {
 
     const cerrado = partido.estado === 'Finalizado' || partido.estado === 'Cancelado';
     const jugable = partido.estado === 'En Juego' && !cerrado;
+
+    const ofreceNoPresentacion = Boolean(partido.marcador_no_presentacion)
+        && !cerrado && !partido.resultado_cargado && local + visitante === 0;
+    const equipoAusente = [equipos.local, equipos.visitante]
+        .find((e) => e && partido.id_equipo_ausente && Number(e.id) === Number(partido.id_equipo_ausente));
+    const rivalDe = (equipo) => (equipo === equipos.local ? equipos.visitante : equipos.local);
 
     const esAdmin = esAdministrador(user);
     const sinArbitros = (live.arbitros || []).length === 0;
@@ -475,8 +499,42 @@ export function MatchLivePage({ matchId, onNavigate, user }) {
                     }, cerrado
                         ? 'El partido esta cerrado: el ledger ya no admite cambios.'
                         : 'El partido tiene que estar "En Juego" para registrar eventos.')
-            )
+            ),
+
+            partido.registra_outs && jugable && !periodos
+                ? h('div', { style: { display: 'flex', gap: '12px', padding: '0 0 6px' } },
+                    [equipos.local, equipos.visitante].map((equipo, indice) => h('button', {
+                        key: indice,
+                        style: { ...styles.buttonOutline, flex: 1, padding: '12px 8px', fontWeight: 700 },
+                        disabled: busy,
+                        onClick: () => registrarOut(equipo?.id)
+                    }, `Out de ${equipo?.nombre || (indice === 0 ? 'local' : 'visitante')}`)))
+                : null,
+
+            live.outs
+                ? h('div', { style: { textAlign: 'center', fontSize: '13px', color: '#4b5563', paddingBottom: '6px' } },
+                    `Outs: ${equipos.local?.nombre || 'Local'} ${live.outs.local} · ${equipos.visitante?.nombre || 'Visitante'} ${live.outs.visitante}`)
+                : null,
+
+            equipoAusente
+                ? h('div', { style: { textAlign: 'center', fontSize: '13px', fontWeight: 600, color: '#92400e', paddingBottom: '8px' } },
+                    `Ganado por no presentación de ${equipoAusente.nombre}`)
+                : null
         ),
+
+        ofreceNoPresentacion
+            ? h(Card, { style: { marginBottom: '16px' } },
+                h(CardHeader, { title: 'No presentación' }),
+                h('div', { style: { fontSize: '13px', color: '#4b5563', marginBottom: '12px' } },
+                    `Si un equipo no se presentó, el rival gana ${partido.marcador_no_presentacion} a 0 y el partido queda finalizado.`),
+                h('div', { style: { display: 'flex', gap: '12px', flexWrap: 'wrap' } },
+                    [equipos.local, equipos.visitante].filter(Boolean).map((equipo) => h('button', {
+                        key: equipo.id,
+                        style: styles.buttonOutline,
+                        disabled: busy,
+                        onClick: () => setAusente(equipo)
+                    }, `No se presentó ${equipo.nombre}`))))
+            : null,
 
         h(Card, { style: { marginBottom: '16px' } },
             h(CardHeader, { title: 'Historial de eventos' },
@@ -511,6 +569,17 @@ export function MatchLivePage({ matchId, onNavigate, user }) {
                     'No se puede cerrar antes de que el reloj haya arrancado: un 0-0 legitimo es indistinguible de un cierre por error.')
                 : null
         ),
+
+        h(Modal, {
+            isOpen: !!ausente,
+            onClose: () => setAusente(null),
+            onConfirm: confirmarNoPresentacion,
+            title: 'Partido por no presentación',
+            confirmText: 'Confirmar no presentación',
+            message: ausente
+                ? `${ausente.nombre} no se presentó: ${rivalDe(ausente)?.nombre || 'el rival'} gana ${partido.marcador_no_presentacion} a 0 y el partido queda finalizado. No se puede deshacer.`
+                : ''
+        }),
 
         h(Modal, {
             isOpen: !!anulando,

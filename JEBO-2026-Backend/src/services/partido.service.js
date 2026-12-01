@@ -48,6 +48,9 @@ class PartidoService {
         disciplina_nombre: partido.disciplina_nombre,
         marcador_por_periodos: Boolean(partido.marcador_por_periodos),
         nombre_periodo: partido.nombre_periodo || null,
+        registra_outs: Boolean(partido.registra_outs),
+        marcador_no_presentacion: partido.marcador_no_presentacion || null,
+        id_equipo_ausente: partido.id_equipo_ausente || null,
         resultado_cargado: Boolean(partido.resultado_cargado),
         fecha: partido.fecha,
         hora: partido.hora,
@@ -78,9 +81,16 @@ class PartidoService {
         acumulado_seg: reloj.reloj_acumulado_seg,
         segundos: Number(reloj.segundos_actuales) || 0
       },
+      outs: partido.registra_outs ? await this._outs(partido) : null,
       periodos: await periodoService.estado(partido),
       server_time: rows[0].server_time
     };
+  }
+
+  async _outs(partido) {
+    const filas = await PartidoRepository.outsPorEquipo(partido.id_partido);
+    const de = (idEquipo) => Number(filas.find((f) => Number(f.id_equipo) === Number(idEquipo))?.outs) || 0;
+    return { local: de(partido.id_equipo_local), visitante: de(partido.id_equipo_visitante) };
   }
 
   _assertSetsDefinidos(partido, sets) {
@@ -254,6 +264,45 @@ class PartidoService {
       userId: context.userId, action: 'SELLAR_RESULTADO_PARTIDO', entity: 'Partido',
       entityId: id,
       detail: { goles_local: sellado.goles_local, goles_visitante: sellado.goles_visitante },
+      ip: context.ip, userAgent: context.userAgent
+    });
+    return sellado;
+  }
+
+  async marcarNoPresentacion(id, idEquipoAusente, context = {}) {
+    const partido = await this.findById(id, context);
+    await this._assertArbitroAsignado(id, context.userId, context.rol);
+    if (!partido.marcador_no_presentacion) {
+      throw new BusinessError('Esta disciplina no tiene resultado por no presentación');
+    }
+    if (partido.estado === ESTADOS_PARTIDO.FINALIZADO) {
+      throw new BusinessError('No se puede modificar un partido finalizado');
+    }
+    if (partido.resultado_cargado) {
+      throw new BusinessError('El resultado del partido ya está cerrado');
+    }
+    if ((Number(partido.puntos_local) || 0) + (Number(partido.puntos_visitante) || 0) > 0) {
+      throw new BusinessError('El partido ya tiene anotaciones: no se puede dar por no presentación');
+    }
+    const ausente = Number(idEquipoAusente);
+    if (![Number(partido.id_equipo_local), Number(partido.id_equipo_visitante)].includes(ausente)) {
+      throw new BusinessError('El equipo indicado no juega este partido');
+    }
+
+    const sellado = await knex.transaction(async (trx) => {
+      const marcado = await PartidoRepository.marcarNoPresentacion(id, ausente, trx);
+      if (!marcado) {
+        throw new BusinessError('El partido cambió mientras tanto: volvé a cargarlo');
+      }
+      return PartidoRepository.cerrarResultado(id, trx);
+    });
+    await RelojRepository.finalizar(id);
+    await this._recalcularPosiciones(sellado.id_torneo);
+
+    await bitacoraService.log({
+      userId: context.userId, action: 'MARCAR_NO_PRESENTACION', entity: 'Partido',
+      entityId: id,
+      detail: { id_equipo_ausente: ausente, goles_local: sellado.goles_local, goles_visitante: sellado.goles_visitante },
       ip: context.ip, userAgent: context.userAgent
     });
     return sellado;

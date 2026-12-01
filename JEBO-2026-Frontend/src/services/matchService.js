@@ -45,6 +45,10 @@ export const matchService = {
         return api.post(`/matches/${id}/events`, data);
     },
 
+    async markNoShow(id, idEquipoAusente) {
+        return api.patch(`/matches/${id}/no-presentacion`, { id_equipo_ausente: idEquipoAusente });
+    },
+
     async annulEvent(id, idEvento, data) {
         return api.patch(`/matches/${id}/events/${idEvento}/anular`, data);
     },

@@ -68,6 +68,7 @@ const MAPA = [
   ['partido.routes.js | GET /mios', 'operarPartido'],
   ['partido.routes.js | PATCH /:id/status', 'operarPartido'],
   ['partido.routes.js | PATCH /:id/result', 'operarPartido'],
+  ['partido.routes.js | PATCH /:id/no-presentacion', 'operarPartido'],
   ['evento.routes.js | POST /:id/clock', 'operarPartido'],
   ['evento.routes.js | POST /:id/events', 'operarPartido'],
   ['evento.routes.js | PATCH /:id/events/:idEvento/anular', 'operarPartido'],
@@ -127,11 +128,11 @@ describe('mapa de permisos por endpoint (F1.4)', () => {
       requireAdminOrAbove: 46,
       requireSuperAdmin: 14,
       gestionarPresentacion: 8,
-      operarPartido: 8,
+      operarPartido: 9,
       evaluarPresentacion: 4,
       gestionarEquipoPropio: 5
     });
-    expect(actual.length).toBe(85);
+    expect(actual.length).toBe(86);
   });
 
   it('ningun endpoint del mapa perdio su permiso', () => {

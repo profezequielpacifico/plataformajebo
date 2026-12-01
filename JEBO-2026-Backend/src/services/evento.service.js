@@ -49,6 +49,10 @@ class EventoService {
     const idArbitro = await this._assertArbitroAsignado(idPartido, context.userId, context.rol);
     this._assertPartidoEnJuego(partido);
     const idEquipo = this._assertEquipoEnPartido(partido, data.id_equipo);
+    const tipoEvento = data.tipo_evento || TIPOS_EVENTO.ANOTACION;
+    if (tipoEvento === TIPOS_EVENTO.OUT && !partido.registra_outs) {
+      throw new BusinessError('Esta disciplina no registra outs');
+    }
 
     if (data.idempotency_key) {
       const previo = await EventoRepository.findByIdempotencyKey(idPartido, data.idempotency_key);
@@ -61,6 +65,7 @@ class EventoService {
       return EventoRepository.registrar(trx, {
         id_partido: partido.id_partido,
         id_equipo: idEquipo,
+        tipo_evento: tipoEvento,
         numero_periodo: numeroPeriodo,
 
         id_usuario_arbitro: idArbitro,

@@ -52,6 +52,11 @@ describe('etapa.service', () => {
       expect(valida([{ fecha_inicio: '2026-02-01' }])).toThrow(/Etapa 1: el nombre es requerido/);
     });
 
+    it('acepta el enfrentamiento directo y menos goles en contra como criterios', () => {
+      expect(valida([{ nombre: 'Zonal', criterios_desempate: ['PUNTOS', 'DIRECTO', 'MENOS_EN_CONTRA', 'OUTS', 'PUNTOS_A_FAVOR', 'MENOS_PUNTOS_EN_CONTRA', 'DIFERENCIA_PUNTOS'] }])).not.toThrow();
+      expect(valida([{ nombre: 'Zonal', criterios_desempate: ['PUNTOS', 'SORTEO'] }])).toThrow(/criterios de desempate/);
+    });
+
     it('rechaza un nombre de solo espacios', () => {
       expect(valida([{ nombre: '   ' }])).toThrow(/el nombre es requerido/);
     });

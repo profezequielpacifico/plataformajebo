@@ -105,6 +105,15 @@ class PartidoController {
     }
   }
 
+  async marcarNoPresentacion(req, res, next) {
+    try {
+      const data = await partidoService.marcarNoPresentacion(req.params.id, req.body.id_equipo_ausente, this._context(req));
+      res.status(HTTP_STATUS.OK).json(formatResponse(data, 'Partido dado por no presentación'));
+    } catch (err) {
+      next(err);
+    }
+  }
+
   async updateStatus(req, res, next) {
     try {
       const { estado } = req.body;
