@@ -4,6 +4,9 @@ const CRITERIOS_MARCADOR = {
   A_FAVOR: (f) => Number(f.gf) || 0,
   MENOS_EN_CONTRA: (f) => -(Number(f.gc) || 0),
   OUTS: (f) => Number(f.outs) || 0,
+  PUNTOS_A_FAVOR: (f) => Number(f.pts_favor) || 0,
+  MENOS_PUNTOS_EN_CONTRA: (f) => -(Number(f.pts_contra) || 0),
+  DIFERENCIA_PUNTOS: (f) => (Number(f.pts_favor) || 0) - (Number(f.pts_contra) || 0),
   DIRECTO: null
 };
 

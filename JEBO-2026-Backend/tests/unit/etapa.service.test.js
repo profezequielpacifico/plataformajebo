@@ -53,7 +53,7 @@ describe('etapa.service', () => {
     });
 
     it('acepta el enfrentamiento directo y menos goles en contra como criterios', () => {
-      expect(valida([{ nombre: 'Zonal', criterios_desempate: ['PUNTOS', 'DIRECTO', 'MENOS_EN_CONTRA', 'OUTS'] }])).not.toThrow();
+      expect(valida([{ nombre: 'Zonal', criterios_desempate: ['PUNTOS', 'DIRECTO', 'MENOS_EN_CONTRA', 'OUTS', 'PUNTOS_A_FAVOR', 'MENOS_PUNTOS_EN_CONTRA', 'DIFERENCIA_PUNTOS'] }])).not.toThrow();
       expect(valida([{ nombre: 'Zonal', criterios_desempate: ['PUNTOS', 'SORTEO'] }])).toThrow(/criterios de desempate/);
     });
 

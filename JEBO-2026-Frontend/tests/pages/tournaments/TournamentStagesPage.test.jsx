@@ -125,6 +125,24 @@ describe('TournamentStagesPage', () => {
     expect(screen.queryAllByText(/^por /)).toHaveLength(3);
   });
 
+  it.each([
+    ['Mini Vóley', 'A_FAVOR', 'por más sets a favor'],
+    ['Mini Vóley', 'MENOS_PUNTOS_EN_CONTRA', 'por menos puntos en contra'],
+    ['Ringosport', 'DIFERENCIA', 'por diferencia de períodos'],
+    ['Ringosport', 'DIFERENCIA_PUNTOS', 'por diferencia de puntos'],
+    ['Softbol', 'MENOS_EN_CONTRA', 'por menos carreras en contra'],
+    ['Fútbol', 'MENOS_EN_CONTRA', 'por menos goles en contra']
+  ])('en %s el criterio %s se lee "%s"', async (disciplina, criterio, texto) => {
+    stageInstanceService.getPorTorneo.mockResolvedValue({ torneo: { ...torneo, disciplina_nombre: disciplina }, etapas: [etapa()] });
+    await abrirZona({
+      ...detalleEmpatado,
+      tabla: [fila(1, 'Equipo A', { empatado: false, criterio_desempate: criterio }), fila(2, 'Equipo B', { empatado: false, posicion: 2 })],
+      empate_en_corte: false,
+      empatados: []
+    });
+    expect(screen.getByText(texto)).toBeInTheDocument();
+  });
+
   it('avisa si faltan encuentros', async () => {
     await abrirZona({ ...detalleEmpatado, pendientes: 2, empate_en_corte: false, empatados: [] });
     expect(screen.getByText(/Faltan 2 encuentro/)).toBeInTheDocument();

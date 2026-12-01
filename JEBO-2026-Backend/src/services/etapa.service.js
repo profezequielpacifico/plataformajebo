@@ -7,7 +7,7 @@ const AMBITOS = ['DISTRITO', 'REGION', 'INTERREGIONAL', 'NACIONAL', 'PERSONALIZA
 const ORIGENES = ['INSCRIPCION', 'ETAPA', 'MANUAL'];
 const MODALIDADES = ['LIGA', 'ELIMINACION', 'GRUPOS', 'EVALUACION'];
 const CRITERIOS = ['PUNTOS', 'DIFERENCIA', 'A_FAVOR'];
-const CRITERIOS_VALIDOS = [...CRITERIOS, 'DIRECTO', 'MENOS_EN_CONTRA', 'OUTS'];
+const CRITERIOS_VALIDOS = [...CRITERIOS, 'DIRECTO', 'MENOS_EN_CONTRA', 'OUTS', 'PUNTOS_A_FAVOR', 'MENOS_PUNTOS_EN_CONTRA', 'DIFERENCIA_PUNTOS'];
 
 const enteroOpcional = (valor) => (valor === undefined || valor === null || valor === '' ? null : Number(valor));
 

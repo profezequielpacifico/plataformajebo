@@ -221,3 +221,24 @@ describe('ordenarTabla con las reglas de softbol', () => {
     expect(tabla.map((f) => [f.id_equipo, f.criterio_desempate])).toEqual([[2, 'OUTS'], [3, 'OUTS'], [1, 'OUTS']]);
   });
 });
+
+describe('ordenarTabla con las reglas de vóley y ringo', () => {
+  const VOLEY = ['PUNTOS', 'A_FAVOR', 'MENOS_EN_CONTRA', 'MENOS_PUNTOS_EN_CONTRA', 'PUNTOS_A_FAVOR'];
+  const RINGO = ['PUNTOS', 'DIFERENCIA', 'DIFERENCIA_PUNTOS', 'PUNTOS_A_FAVOR'];
+  const equipo = (id, gf, gc, pts_favor, pts_contra) => ({ id_equipo: id, puntos: 4, gf, gc, pts_favor, pts_contra });
+
+  it('en vóley con los mismos sets decide quien recibió menos puntos', () => {
+    const tabla = ordenarTabla([equipo(1, 4, 3, 160, 150), equipo(2, 4, 3, 140, 130)], { criterios: VOLEY });
+    expect(tabla.map((f) => [f.id_equipo, f.criterio_desempate])).toEqual([[2, 'MENOS_PUNTOS_EN_CONTRA'], [1, 'MENOS_PUNTOS_EN_CONTRA']]);
+  });
+
+  it('en vóley con los mismos puntos en contra deciden los puntos a favor', () => {
+    const tabla = ordenarTabla([equipo(1, 4, 3, 140, 130), equipo(2, 4, 3, 150, 130)], { criterios: VOLEY });
+    expect(tabla.map((f) => [f.id_equipo, f.criterio_desempate])).toEqual([[2, 'PUNTOS_A_FAVOR'], [1, 'PUNTOS_A_FAVOR']]);
+  });
+
+  it('en ringo con la misma diferencia de períodos decide la diferencia de puntos', () => {
+    const tabla = ordenarTabla([equipo(1, 5, 3, 90, 80), equipo(2, 4, 2, 70, 50)], { criterios: RINGO });
+    expect(tabla.map((f) => [f.id_equipo, f.criterio_desempate])).toEqual([[2, 'DIFERENCIA_PUNTOS'], [1, 'DIFERENCIA_PUNTOS']]);
+  });
+});
