@@ -1,7 +1,7 @@
 const knex = require('../config/knex');
 const bitacoraService = require('./bitacora.service');
 const fixtureService = require('./fixture.service');
-const { ordenarTabla, resolverCorte, resolverConDesempate, repartirEnZonas } = require('./tabla-instancia');
+const { ordenarTabla, resolverCorte, resolverConDesempate, repartirEnZonas, criteriosFinales } = require('./tabla-instancia');
 const { NotFoundError, BusinessError } = require('../utils/errors');
 
 const ESTADO_FINALIZADA = 'Finalizada';
@@ -9,13 +9,18 @@ const ESTADO_FINALIZADA = 'Finalizada';
 class EtapaInstanciaService {
   async _etapaConTorneo(idEtapa, trx = knex) {
     const etapa = await trx('etapa as et')
-      .select('et.*', 'd.tipo_competencia', 'd.id_disciplina')
+      .select('et.*', 'd.tipo_competencia', 'd.id_disciplina', 'd.criterios_desempate as criterios_disciplina')
       .join('torneo as t', 't.id_torneo', 'et.id_torneo')
       .join('disciplina as d', 'd.id_disciplina', 't.id_disciplina')
       .where('et.id_etapa', idEtapa)
       .first();
     if (!etapa) throw new NotFoundError('Etapa no encontrada');
     return etapa;
+  }
+
+  _criterios(etapa) {
+    const propios = etapa.criterios_disciplina;
+    return Array.isArray(propios) && propios.length > 0 ? propios : etapa.criterios_desempate;
   }
 
   _modalidad(etapa) {
@@ -290,7 +295,17 @@ class EtapaInstanciaService {
 
   async _tabla(id, etapa, modalidad, trx = knex) {
     const filas = await this._filasTabla(id, modalidad, trx);
-    return ordenarTabla(filas, { modalidad, criterios: etapa.criterios_desempate });
+    const enfrentamientos = await this._enfrentamientos(id, modalidad, trx);
+    return ordenarTabla(filas, { modalidad, criterios: this._criterios(etapa), enfrentamientos });
+  }
+
+  async _enfrentamientos(id, modalidad, trx = knex) {
+    if (modalidad === 'EVALUACION') return [];
+    return trx('partido as p')
+      .join('v_marcador_partido as m', 'm.id_partido', 'p.id_partido')
+      .where('p.id_etapa_instancia', id)
+      .where('p.estado', 'Finalizado')
+      .select('m.id_equipo_local', 'm.id_equipo_visitante', 'm.puntos_local', 'm.puntos_visitante');
   }
 
   async _encuentrosPendientes(id, modalidad, trx = knex) {
@@ -387,7 +402,7 @@ class EtapaInstanciaService {
         nombre: etapa.nombre,
         modalidad,
         clasifican_por_instancia: etapa.clasifican_por_instancia,
-        criterios_desempate: etapa.criterios_desempate
+        criterios_desempate: this._criterios(etapa)
       },
       territorios: territorios.map((t) => t.nombre),
       tabla,
@@ -531,10 +546,11 @@ class EtapaInstanciaService {
         throw new BusinessError(`Hay un empate que los criterios no resuelven: ${nombres}. Elegí ${corte.cupos} equipo(s) para clasificar.`);
       }
 
+      const criterios = criteriosFinales(tabla, corte);
       for (const fila of tabla) {
         await trx('instancia_participante')
           .where('id_instancia_participante', fila.id_instancia_participante)
-          .update({ posicion_final: fila.posicion });
+          .update({ posicion_final: fila.posicion, criterio_desempate: criterios[fila.id_instancia_participante] });
       }
       const ids = corte.clasificados.map((f) => f.id_instancia_participante);
       await trx('instancia_participante')
@@ -546,6 +562,7 @@ class EtapaInstanciaService {
       return {
         clasificados: corte.clasificados.map((f) => f.equipo_nombre),
         definido_a_mano: corte.empateEnCorte,
+        desempate_por_sorteo: corte.empateEnCorte ? corte.empatados.map((f) => f.equipo_nombre) : [],
         etapa_finalizada: etapaFinalizada
       };
     });
@@ -580,7 +597,7 @@ class EtapaInstanciaService {
       const filas = await this._filasTabla(id, modalidad, trx);
       resto.push(...filas.filter((f) => !f.clasificado));
     }
-    const tabla = ordenarTabla(resto, { modalidad, criterios: etapa.criterios_desempate });
+    const tabla = ordenarTabla(resto, { modalidad, criterios: this._criterios(etapa) });
     const corte = resolverCorte(tabla, etapa.mejores_adicionales);
     if (corte.empateEnCorte) {
       const nombres = corte.empatados.map((f) => f.equipo_nombre).join(', ');

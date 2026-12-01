@@ -1,4 +1,4 @@
-const { ordenarTabla, resolverCorte, resolverConDesempate, repartirEnZonas, criteriosValidos } = require('../../src/services/tabla-instancia');
+const { ordenarTabla, resolverCorte, resolverConDesempate, repartirEnZonas, criteriosValidos, criteriosFinales } = require('../../src/services/tabla-instancia');
 
 const fila = (id_equipo, puntos, gf = 0, gc = 0) => ({ id_equipo, puntos, gf, gc });
 
@@ -177,5 +177,24 @@ describe('criteriosValidos', () => {
   it('descarta lo desconocido y cae en el orden por defecto', () => {
     expect(criteriosValidos(['DIFERENCIA', 'OTRO'])).toEqual(['DIFERENCIA']);
     expect(criteriosValidos(null)).toEqual(['PUNTOS', 'DIFERENCIA', 'A_FAVOR']);
+  });
+});
+
+describe('criteriosFinales', () => {
+  const tabla = [
+    { id_instancia_participante: 11, id_equipo: 1, posicion: 1, criterio_desempate: 'DIRECTO' },
+    { id_instancia_participante: 12, id_equipo: 2, posicion: 2, criterio_desempate: 'DIRECTO' },
+    { id_instancia_participante: 13, id_equipo: 3, posicion: 3, criterio_desempate: null },
+    { id_instancia_participante: 14, id_equipo: 4, posicion: 3, criterio_desempate: null }
+  ];
+
+  it('conserva el criterio del motor cuando no hubo sorteo', () => {
+    const corte = resolverConDesempate(tabla, 2, []);
+    expect(criteriosFinales(tabla, corte)).toEqual({ 11: 'DIRECTO', 12: 'DIRECTO', 13: null, 14: null });
+  });
+
+  it('marca SORTEO a los empatados que definió el admin en el corte', () => {
+    const corte = resolverConDesempate(tabla, 3, [4]);
+    expect(criteriosFinales(tabla, corte)).toEqual({ 11: 'DIRECTO', 12: 'DIRECTO', 13: 'SORTEO', 14: 'SORTEO' });
   });
 });

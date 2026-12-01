@@ -147,6 +147,14 @@ const resolverConDesempate = (tabla, cantidad, elegidos) => {
   return { clasificados: [...seguros, ...validos], empateEnCorte: true, empatados: corte.empatados, valido: true, cupos };
 };
 
+const criteriosFinales = (tabla, corte) => {
+  const sorteo = new Set(corte.empateEnCorte ? corte.empatados.map((f) => f.id_instancia_participante) : []);
+  return Object.fromEntries(tabla.map((f) => [
+    f.id_instancia_participante,
+    sorteo.has(f.id_instancia_participante) ? 'SORTEO' : (f.criterio_desempate || null)
+  ]));
+};
+
 const repartirEnZonas = (territorios, porZona) => {
   if (!porZona) return [territorios];
   const zonas = [];
@@ -156,4 +164,4 @@ const repartirEnZonas = (territorios, porZona) => {
   return zonas;
 };
 
-module.exports = { ordenarTabla, resolverCorte, resolverConDesempate, repartirEnZonas, criteriosValidos };
+module.exports = { ordenarTabla, resolverCorte, resolverConDesempate, repartirEnZonas, criteriosValidos, criteriosFinales };
