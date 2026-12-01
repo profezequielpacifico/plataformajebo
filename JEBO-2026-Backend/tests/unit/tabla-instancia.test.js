@@ -31,6 +31,79 @@ describe('ordenarTabla', () => {
   });
 });
 
+describe('ordenarTabla con las reglas de básquet 3x3', () => {
+  const BASQUET = ['PUNTOS', 'DIRECTO', 'DIFERENCIA', 'A_FAVOR', 'MENOS_EN_CONTRA'];
+  const partido = (local, visitante, gl, gv) => ({
+    id_equipo_local: local, id_equipo_visitante: visitante, puntos_local: gl, puntos_visitante: gv
+  });
+  const ordenar = (filas, enfrentamientos = []) => ordenarTabla(filas, { criterios: BASQUET, enfrentamientos });
+  const ids = (tabla) => tabla.map((f) => f.id_equipo);
+
+  it('entre dos empatados decide el enfrentamiento directo aunque la diferencia diga lo contrario', () => {
+    const tabla = ordenar([fila(1, 4, 20, 5), fila(2, 4, 10, 9)], [partido(1, 2, 8, 10)]);
+    expect(ids(tabla)).toEqual([2, 1]);
+    expect(tabla.map((f) => f.posicion)).toEqual([1, 2]);
+    expect(tabla.map((f) => f.criterio_desempate)).toEqual(['DIRECTO', 'DIRECTO']);
+    expect(tabla.some((f) => f.empatado)).toBe(false);
+  });
+
+  it('si el directo quedo igualado o no se jugo, sigue la diferencia de goles', () => {
+    expect(ids(ordenar([fila(1, 4, 10, 9), fila(2, 4, 20, 5)], [partido(1, 2, 7, 7)]))).toEqual([2, 1]);
+    const sinPartido = ordenar([fila(1, 4, 10, 9), fila(2, 4, 20, 5)]);
+    expect(ids(sinPartido)).toEqual([2, 1]);
+    expect(sinPartido[0].criterio_desempate).toBe('DIFERENCIA');
+  });
+
+  it('entre tres empatados no mira el directo y usa diferencia, a favor y menos en contra', () => {
+    const tabla = ordenar(
+      [fila(1, 4, 10, 6), fila(2, 4, 12, 8), fila(3, 4, 9, 5)],
+      [partido(3, 1, 9, 1), partido(3, 2, 9, 1), partido(1, 2, 9, 1)]
+    );
+    expect(ids(tabla)).toEqual([2, 1, 3]);
+    expect(tabla.map((f) => f.criterio_desempate)).toEqual(['A_FAVOR', 'A_FAVOR', 'A_FAVOR']);
+  });
+
+  it('menos goles en contra desempata cuando diferencia y a favor son iguales', () => {
+    const tabla = ordenar([fila(1, 4, 10, 6), fila(2, 4, 10, 6), fila(3, 4, 10, 6), fila(4, 2, 0, 0)]);
+    expect(tabla.filter((f) => f.empatado).map((f) => f.id_equipo)).toEqual([1, 2, 3]);
+    const soloContra = ordenarTabla([fila(1, 4, 10, 6), fila(2, 4, 9, 4)], { criterios: ['PUNTOS', 'MENOS_EN_CONTRA'] });
+    expect(ids(soloContra)).toEqual([2, 1]);
+    expect(soloContra[0].criterio_desempate).toBe('MENOS_EN_CONTRA');
+  });
+
+  it('si un empate de tres se reduce a dos, entre esos dos decide el directo', () => {
+    const tabla = ordenar(
+      [fila(1, 4, 10, 5), fila(2, 4, 10, 5), fila(3, 4, 4, 8)],
+      [partido(1, 2, 3, 6)]
+    );
+    expect(ids(tabla)).toEqual([2, 1, 3]);
+    expect(tabla.map((f) => f.criterio_desempate)).toEqual(['DIRECTO', 'DIRECTO', 'DIFERENCIA']);
+  });
+
+  it('si nada separa a los empatados comparten posicion y quedan sin criterio', () => {
+    const tabla = ordenar([fila(1, 4, 10, 5), fila(2, 4, 10, 5), fila(3, 6, 0, 0)], [partido(1, 2, 5, 5)]);
+    expect(tabla.map((f) => f.posicion)).toEqual([1, 2, 2]);
+    expect(tabla.map((f) => f.empatado)).toEqual([false, true, true]);
+    expect(tabla.map((f) => f.criterio_desempate)).toEqual([null, null, null]);
+  });
+
+  it('un equipo que no estaba empatado en puntos no lleva criterio', () => {
+    const tabla = ordenar([fila(1, 6, 0, 0), fila(2, 4, 0, 0)]);
+    expect(tabla.map((f) => f.criterio_desempate)).toEqual([null, null]);
+  });
+});
+
+describe('ordenarTabla con los criterios por defecto', () => {
+  const comparadorViejo = (filas) => filas.slice().sort((a, b) =>
+    (b.puntos - a.puntos) || ((b.gf - b.gc) - (a.gf - a.gc)) || (b.gf - a.gf) || (a.id_equipo - b.id_equipo));
+
+  it('da el mismo orden que el comparador anterior', () => {
+    const filas = [];
+    for (let i = 1; i <= 40; i += 1) filas.push(fila(i, (i * 7) % 5, (i * 3) % 4, (i * 5) % 3));
+    expect(ordenarTabla(filas).map((f) => f.id_equipo)).toEqual(comparadorViejo(filas).map((f) => f.id_equipo));
+  });
+});
+
 describe('resolverCorte', () => {
   it('devuelve los clasificados cuando el corte es claro', () => {
     const tabla = ordenarTabla([fila(1, 6), fila(2, 3), fila(3, 0)]);
