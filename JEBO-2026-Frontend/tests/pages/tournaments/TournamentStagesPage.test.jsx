@@ -102,6 +102,27 @@ describe('TournamentStagesPage', () => {
     await waitFor(() => expect(stageInstanceService.finalizar).toHaveBeenCalledWith(10, [2]));
   });
 
+  it('el aviso de empate en el corte pide definirlo por sorteo', async () => {
+    await abrirZona(detalleEmpatado);
+    expect(screen.getByText(/Sorteo: elegí el ganador/)).toBeInTheDocument();
+  });
+
+  it('muestra bajo el estado el criterio que desempató a cada equipo', async () => {
+    await abrirZona({
+      ...detalleEmpatado,
+      tabla: [
+        fila(1, 'Equipo A', { empatado: false, clasificado: true, criterio_desempate: 'DIRECTO' }),
+        fila(2, 'Equipo B', { empatado: false, posicion: 2, criterio_desempate: 'SORTEO' }),
+        fila(3, 'Equipo C', { empatado: false, posicion: 3, criterio_desempate: null })
+      ],
+      empate_en_corte: false,
+      empatados: []
+    });
+    expect(screen.getByText('por enfrentamiento directo')).toBeInTheDocument();
+    expect(screen.getByText('por sorteo')).toBeInTheDocument();
+    expect(screen.queryAllByText(/^por /)).toHaveLength(2);
+  });
+
   it('avisa si faltan encuentros', async () => {
     await abrirZona({ ...detalleEmpatado, pendientes: 2, empate_en_corte: false, empatados: [] });
     expect(screen.getByText(/Faltan 2 encuentro/)).toBeInTheDocument();

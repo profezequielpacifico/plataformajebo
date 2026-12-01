@@ -70,14 +70,29 @@ function ResumenReglas({ etapa }) {
     );
 }
 
+const CRITERIOS_DESEMPATE = {
+    DIRECTO: 'enfrentamiento directo',
+    DIFERENCIA: 'diferencia de goles',
+    A_FAVOR: 'goles a favor',
+    MENOS_EN_CONTRA: 'menos goles en contra',
+    SORTEO: 'sorteo'
+};
+
 function TablaPosiciones({ detalle }) {
     const evaluacion = detalle.etapa.modalidad === 'EVALUACION';
     const columnas = evaluacion
         ? ['#', 'Equipo', 'Puntaje', 'Coordinación', 'Muy bien', 'Regular', 'Estado']
         : ['#', 'Equipo', 'PJ', 'PG', 'PE', 'PP', 'GF', 'GC', 'DIF', 'Pts', 'Estado'];
-    const estadoDe = (fila) => {
+    const etiquetaDe = (fila) => {
         if (fila.clasificado) return h('span', { style: { color: '#15803d', fontWeight: 700 } }, 'Clasificado');
         return fila.empatado && detalle.pendientes === 0 ? h('span', { style: { color: '#b45309' } }, 'Empatado') : '-';
+    };
+    const estadoDe = (fila) => {
+        const criterio = CRITERIOS_DESEMPATE[fila.criterio_desempate];
+        if (!criterio) return etiquetaDe(fila);
+        return h('div', null,
+            etiquetaDe(fila),
+            h('div', { style: { fontSize: '12px', color: '#6b7280' } }, `por ${criterio}`));
     };
     return h(Table, null,
         h(TableHeader, null, columnas.map((c) => h(TableHeaderCell, { key: c }, c))),
@@ -229,7 +244,7 @@ function DetalleInstancia({ idInstancia, onCerrar, onCambio, onNavigate }) {
             `Faltan ${pendientes} encuentro(s) para poder finalizar.`),
         abierta && empate && pendientes === 0 && h('div', { style: { backgroundColor: '#fff7ed', border: '1px solid #fdba74', padding: '12px 16px', margin: '0 16px 12px', borderRadius: '6px' } },
             h('div', { style: { fontWeight: 600, color: '#9a3412', marginBottom: '8px', fontSize: '14px' } },
-                `Empate que los criterios no resuelven. Elegí ${cupos} equipo(s) después de definirlo (por ejemplo, con un sorteo):`),
+                `Sorteo: elegí el ganador. Los criterios no resuelven el empate; marcá ${cupos} equipo(s) según el resultado del sorteo:`),
             empatados.map((f) => h('label', { key: f.id_equipo, style: { display: 'block', fontSize: '14px', padding: '2px 0' } },
                 h('input', {
                     type: 'checkbox',
