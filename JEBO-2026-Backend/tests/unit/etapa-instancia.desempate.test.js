@@ -32,3 +32,18 @@ describe('EtapaInstanciaService._tabla', () => {
     expect(tabla.map((f) => [f.id_equipo, f.criterio_desempate])).toEqual([[2, 'DIRECTO'], [1, 'DIRECTO']]);
   });
 });
+
+describe('EtapaInstanciaService._criterioVisible', () => {
+  const tabla = [
+    { id_equipo: 1, criterio_desempate: null, criterio_guardado: 'SORTEO' },
+    { id_equipo: 2, criterio_desempate: 'DIRECTO', criterio_guardado: null }
+  ];
+
+  it('en una instancia finalizada muestra el criterio que quedó guardado', () => {
+    expect(etapaInstanciaService._criterioVisible(tabla, { estado: 'Finalizada' }).map((f) => f.criterio_desempate)).toEqual(['SORTEO', null]);
+  });
+
+  it('en una instancia abierta muestra el criterio calculado', () => {
+    expect(etapaInstanciaService._criterioVisible(tabla, { estado: 'En Progreso' }).map((f) => f.criterio_desempate)).toEqual([null, 'DIRECTO']);
+  });
+});

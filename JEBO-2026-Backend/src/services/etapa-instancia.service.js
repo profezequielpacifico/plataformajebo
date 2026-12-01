@@ -256,7 +256,7 @@ class EtapaInstanciaService {
       .join('equipo as e', 'e.id_equipo', 'ip.id_equipo')
       .join('institucion as i', 'i.id_institucion', 'e.id_institucion')
       .where('ip.id_etapa_instancia', id)
-      .select('ip.*', 'e.nombre as equipo_nombre', 'i.nombre as institucion_nombre');
+      .select('ip.*', 'ip.criterio_desempate as criterio_guardado', 'e.nombre as equipo_nombre', 'i.nombre as institucion_nombre');
 
     if (modalidad === 'EVALUACION') {
       const resultados = await trx('presentacion as p')
@@ -306,6 +306,11 @@ class EtapaInstanciaService {
       .where('p.id_etapa_instancia', id)
       .where('p.estado', 'Finalizado')
       .select('m.id_equipo_local', 'm.id_equipo_visitante', 'm.puntos_local', 'm.puntos_visitante');
+  }
+
+  _criterioVisible(tabla, instancia) {
+    if (instancia.estado !== ESTADO_FINALIZADA) return tabla;
+    return tabla.map((f) => ({ ...f, criterio_desempate: f.criterio_guardado || null }));
   }
 
   async _encuentrosPendientes(id, modalidad, trx = knex) {
@@ -365,7 +370,7 @@ class EtapaInstanciaService {
 
   async detalle(id) {
     const { instancia, etapa, modalidad } = await this._instanciaCompleta(id);
-    const tabla = await this._tabla(id, etapa, modalidad);
+    const tabla = this._criterioVisible(await this._tabla(id, etapa, modalidad), instancia);
     const territorios = await knex('etapa_instancia_territorio as t')
       .leftJoin('distrito as d', 'd.id_distrito', 't.id_distrito')
       .leftJoin('region as r', 'r.id_region', 't.id_region')
