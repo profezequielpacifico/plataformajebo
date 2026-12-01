@@ -70,16 +70,33 @@ function ResumenReglas({ etapa }) {
     );
 }
 
-const CRITERIOS_DESEMPATE = {
-    DIRECTO: 'enfrentamiento directo',
-    DIFERENCIA: 'diferencia de goles',
-    A_FAVOR: 'goles a favor',
-    MENOS_EN_CONTRA: 'menos goles en contra',
-    OUTS: 'más outs realizados',
-    SORTEO: 'sorteo'
+const sinAcentos = (texto) => String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+const unidadDe = (disciplina) => {
+    const nombre = sinAcentos(disciplina);
+    if (/voley|voleibol/.test(nombre)) return 'sets';
+    if (nombre.includes('ringo')) return 'períodos';
+    if (nombre.includes('softbol')) return 'carreras';
+    if (/basquet|basket/.test(nombre)) return 'puntos';
+    return 'goles';
 };
 
-function TablaPosiciones({ detalle }) {
+const etiquetaCriterio = (criterio, disciplina) => {
+    const unidad = unidadDe(disciplina);
+    return {
+        DIRECTO: 'enfrentamiento directo',
+        DIFERENCIA: `diferencia de ${unidad}`,
+        A_FAVOR: `más ${unidad} a favor`,
+        MENOS_EN_CONTRA: `menos ${unidad} en contra`,
+        OUTS: 'más outs realizados',
+        PUNTOS_A_FAVOR: 'más puntos a favor',
+        MENOS_PUNTOS_EN_CONTRA: 'menos puntos en contra',
+        DIFERENCIA_PUNTOS: 'diferencia de puntos',
+        SORTEO: 'sorteo'
+    }[criterio];
+};
+
+function TablaPosiciones({ detalle, disciplina }) {
     const evaluacion = detalle.etapa.modalidad === 'EVALUACION';
     const columnas = evaluacion
         ? ['#', 'Equipo', 'Puntaje', 'Coordinación', 'Muy bien', 'Regular', 'Estado']
@@ -89,7 +106,7 @@ function TablaPosiciones({ detalle }) {
         return fila.empatado && detalle.pendientes === 0 ? h('span', { style: { color: '#b45309' } }, 'Empatado') : '-';
     };
     const estadoDe = (fila) => {
-        const criterio = CRITERIOS_DESEMPATE[fila.criterio_desempate];
+        const criterio = etiquetaCriterio(fila.criterio_desempate, disciplina);
         if (!criterio) return etiquetaDe(fila);
         return h('div', null,
             etiquetaDe(fila),
@@ -170,7 +187,7 @@ function ListaEncuentros({ detalle, onNavigate, onError, onCambio }) {
     );
 }
 
-function DetalleInstancia({ idInstancia, onCerrar, onCambio, onNavigate }) {
+function DetalleInstancia({ idInstancia, disciplina, onCerrar, onCambio, onNavigate }) {
     const [detalle, setDetalle] = useState(null);
     const [error, setError] = useState('');
     const [trabajando, setTrabajando] = useState(false);
@@ -256,7 +273,7 @@ function DetalleInstancia({ idInstancia, onCerrar, onCambio, onNavigate }) {
                 f.equipo_nombre
             ))
         ),
-        h(TablaPosiciones, { detalle }),
+        h(TablaPosiciones, { detalle, disciplina }),
         h('h4', { style: { fontSize: '15px', fontWeight: 700, padding: '16px 16px 0', margin: 0, color: '#111827' } }, 'Encuentros'),
         h(ListaEncuentros, {
             detalle,
@@ -407,6 +424,7 @@ export function TournamentStagesPage({ onNavigate, pageParams }) {
                     idInstancia && h(DetalleInstancia, {
                         key: idInstancia,
                         idInstancia,
+                        disciplina: torneo.disciplina_nombre,
                         onCerrar: () => setIdInstancia(null),
                         onCambio: cargar,
                         onNavigate
