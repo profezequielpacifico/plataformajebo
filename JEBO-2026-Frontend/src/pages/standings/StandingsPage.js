@@ -42,6 +42,12 @@ const estadoDotStyle = (estado, active) => ({
     backgroundColor: active ? '#ffffff' : (ESTADO_ETAPA_COLOR[estado] || '#9ca3af')
 });
 
+const etapaParaMostrar = (etapas) => {
+    const porOrdenDesc = etapas.slice().sort((a, b) => (b.orden || 0) - (a.orden || 0));
+    const elegida = porOrdenDesc.find(e => e.estado === 'En Progreso') || porOrdenDesc.find(e => e.estado === 'Finalizada');
+    return elegida ? String(elegida.id_etapa) : '';
+};
+
 const listaDe = (res) => {
     const data = Array.isArray(res) ? res : (res?.data || res?.rows || []);
     return Array.isArray(data) ? data : [];
@@ -118,6 +124,7 @@ export function StandingsPage() {
             .then(res => {
                 const propias = listaDe(res).filter(e => String(e.id_torneo) === String(selectedTournament));
                 setStages(propias.slice().sort((a, b) => (a.orden || 0) - (b.orden || 0)));
+                setSelectedStage(etapaParaMostrar(propias));
             })
             .catch(err => {
                 console.error('Error fetching stages', err);

@@ -136,7 +136,36 @@ describe('StandingsPage', () => {
       expect(stageService.getAll).toHaveBeenCalledWith({ id_torneo: '6' });
       const botones = within(grupo).getAllByRole('button').map(b => b.textContent);
       expect(botones).toEqual(['General', 'InterregionalFinalizada', 'NacionalEn Progreso']);
+    });
+
+    it('al elegir el torneo abre sola la etapa en curso con sus zonas', async () => {
+      const grupo = await conTorneo();
+
+      await waitFor(() => expect(stageInstanceService.getTablaEtapa).toHaveBeenCalledWith('24'));
+      expect(within(grupo).getByRole('button', { name: /Nacional/ })).toHaveAttribute('aria-pressed', 'true');
+      expect(await screen.findByRole('region', { name: 'Zona A' })).toBeInTheDocument();
+    });
+
+    it('si ninguna etapa está en curso abre la última finalizada', async () => {
+      stageService.getAll.mockResolvedValue({ data: [
+        { id_etapa: 23, id_torneo: 6, nombre: 'Interregional', orden: 3, estado: 'Finalizada' },
+        { id_etapa: 22, id_torneo: 6, nombre: 'Regional', orden: 2, estado: 'Finalizada' },
+        { id_etapa: 24, id_torneo: 6, nombre: 'Nacional', orden: 4, estado: 'Pendiente' }
+      ] });
+      const grupo = await conTorneo();
+
+      await waitFor(() => expect(stageInstanceService.getTablaEtapa).toHaveBeenCalledWith('23'));
+      expect(within(grupo).getByRole('button', { name: /Interregional/ })).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('si todas las etapas están pendientes queda en General', async () => {
+      stageService.getAll.mockResolvedValue({ data: [
+        { id_etapa: 24, id_torneo: 6, nombre: 'Nacional', orden: 4, estado: 'Pendiente' }
+      ] });
+      const grupo = await conTorneo();
+
       expect(within(grupo).getByRole('button', { name: 'General' })).toHaveAttribute('aria-pressed', 'true');
+      expect(stageInstanceService.getTablaEtapa).not.toHaveBeenCalled();
     });
 
     it('al elegir una etapa muestra su tabla por zona', async () => {
