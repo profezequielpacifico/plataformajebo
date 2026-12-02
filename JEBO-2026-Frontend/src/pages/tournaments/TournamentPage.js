@@ -6,7 +6,7 @@ import { Table, TableHeader, TableHeaderCell, TableRow, TableCell, TableActions 
 import { Modal } from '../../components/ui/Modal.js';
 import { ErrorAlert } from '../../components/ui/ErrorAlert.js';
 import { IconTrophy, IconUsers, IconHome, IconPlus, IconEye, IconEdit, IconTrash } from '../../components/icons/index.js';
-import disciplineService from '../../services/disciplineService.js';
+import { disciplinasFijas } from './disciplinas.js';
 import tournamentService from '../../services/tournamentService.js';
 import teamService from '../../services/teamService.js';
 import { formatearFecha, instanteAFechaHoraArgentina } from '../../services/dateService.js';
@@ -45,7 +45,7 @@ function buildDeleteErrorState(err) {
 async function loadDisciplineStats(setDisciplines) {
     let count = 0;
     try {
-        const res = await disciplineService.getAll();
+        const res = await disciplinasFijas();
         const data = res.data || res || [];
         const arr = Array.isArray(data) ? data : [];
         setDisciplines(arr);

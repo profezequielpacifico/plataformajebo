@@ -8,8 +8,44 @@ import teamService from '../../services/teamService.js';
 import tournamentService from '../../services/tournamentService.js';
 import disciplineService from '../../services/disciplineService.js';
 import regionService from '../../services/regionService.js';
+import stageService from '../../services/stageService.js';
+import stageInstanceService from '../../services/stageInstanceService.js';
 
 const { createElement: h } = React;
+
+const ESTADO_ETAPA_COLOR = {
+    'Finalizada': '#16a34a',
+    'En Progreso': '#2563eb',
+    'Pendiente': '#9ca3af',
+    'Cancelada': '#dc2626'
+};
+
+const stageButtonStyle = (active) => ({
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '8px',
+    padding: '8px 16px',
+    borderRadius: '999px',
+    border: active ? '1px solid #2563eb' : '1px solid #d1d5db',
+    backgroundColor: active ? '#2563eb' : '#ffffff',
+    color: active ? '#ffffff' : '#374151',
+    fontWeight: active ? 600 : 500,
+    fontSize: '13px',
+    cursor: 'pointer',
+    transition: 'all 0.2s'
+});
+
+const estadoDotStyle = (estado, active) => ({
+    width: '8px',
+    height: '8px',
+    borderRadius: '50%',
+    backgroundColor: active ? '#ffffff' : (ESTADO_ETAPA_COLOR[estado] || '#9ca3af')
+});
+
+const listaDe = (res) => {
+    const data = Array.isArray(res) ? res : (res?.data || res?.rows || []);
+    return Array.isArray(data) ? data : [];
+};
 
 const tabStyle = (active) => ({
     padding: '10px 20px',
@@ -31,6 +67,10 @@ export function StandingsPage() {
     const [standingsData, setStandingsData] = useState([]);
     const [qualified, setQualified] = useState([]);
     const [loading, setLoading] = useState(false);
+    const [stages, setStages] = useState([]);
+    const [selectedStage, setSelectedStage] = useState('');
+    const [selectedZone, setSelectedZone] = useState('');
+    const [stageTable, setStageTable] = useState(null);
 
     const [tournaments, setTournaments] = useState([]);
     const [disciplines, setDisciplines] = useState([]);
@@ -58,6 +98,44 @@ export function StandingsPage() {
         };
         fetchData();
     }, []);
+
+    const cambiarTorneo = (valor) => {
+        setSelectedTournament(valor);
+        setSelectedStage('');
+        setSelectedZone('');
+        setStageTable(null);
+        setStages([]);
+    };
+
+    const elegirEtapa = (valor) => {
+        setSelectedStage(valor);
+        setSelectedZone('');
+    };
+
+    useEffect(() => {
+        if (!selectedTournament) return;
+        stageService.getAll({ id_torneo: selectedTournament })
+            .then(res => {
+                const propias = listaDe(res).filter(e => String(e.id_torneo) === String(selectedTournament));
+                setStages(propias.slice().sort((a, b) => (a.orden || 0) - (b.orden || 0)));
+            })
+            .catch(err => {
+                console.error('Error fetching stages', err);
+                setStages([]);
+            });
+    }, [selectedTournament]);
+
+    const fetchStageTable = async () => {
+        try {
+            setLoading(true);
+            const res = await stageInstanceService.getTablaEtapa(selectedStage);
+            setStageTable({ ...res, filas: Array.isArray(res?.filas) ? res.filas : [] });
+        } catch (error) {
+            console.error('Error fetching stage table', error);
+            setStageTable({ filas: [], instancias: 0, error: true });
+        }
+        setLoading(false);
+    };
 
     const fetchStandings = async () => {
         try {
@@ -101,12 +179,182 @@ export function StandingsPage() {
     };
 
     useEffect(() => {
-        if (activeTab === 'posiciones') {
+        if (selectedStage) {
+            fetchStageTable();
+        } else if (activeTab === 'posiciones') {
             fetchStandings();
         } else {
             fetchQualified();
         }
-    }, [selectedTournament, selectedDiscipline, selectedRegion, activeTab]);
+    }, [selectedTournament, selectedDiscipline, selectedRegion, activeTab, selectedStage]);
+
+    const renderStageSelector = () => {
+        if (!selectedTournament) {
+            return h('div', { style: { padding: '0 16px 16px', fontSize: '13px', color: '#9ca3af' } },
+                'Elegí un torneo para ver sus etapas'
+            );
+        }
+        if (stages.length === 0) return null;
+        const opciones = [{ id_etapa: '', nombre: 'General' }, ...stages];
+        return h('div', {
+            role: 'group',
+            'aria-label': 'Etapa del torneo',
+            style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', padding: '0 16px 16px' }
+        },
+            h('span', { style: { fontSize: '13px', fontWeight: 600, color: '#374151', marginRight: '4px' } }, 'Etapa:'),
+            opciones.map(etapa => {
+                const valor = String(etapa.id_etapa);
+                const active = selectedStage === valor;
+                return h('button', {
+                    key: valor || 'general',
+                    type: 'button',
+                    'aria-pressed': active,
+                    title: etapa.estado ? `${etapa.nombre} — ${etapa.estado}` : 'Acumulado de todo el torneo',
+                    style: stageButtonStyle(active),
+                    onClick: () => elegirEtapa(valor)
+                },
+                    etapa.estado ? h('span', { style: estadoDotStyle(etapa.estado, active) }) : null,
+                    etapa.nombre,
+                    etapa.estado ? h('span', { style: { fontSize: '11px', opacity: 0.8 } }, etapa.estado) : null
+                );
+            })
+        );
+    };
+
+    const zonasDeLaEtapa = () => {
+        const vistas = new Map();
+        for (const f of stageTable?.filas || []) {
+            if (!vistas.has(f.id_etapa_instancia)) {
+                vistas.set(f.id_etapa_instancia, { id: String(f.id_etapa_instancia), nombre: f.instancia_nombre, estado: f.instancia_estado });
+            }
+        }
+        return [...vistas.values()].sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es', { numeric: true }));
+    };
+
+    const renderZoneSelector = () => {
+        if (!selectedStage || loading || !stageTable) return null;
+        const zonas = zonasDeLaEtapa();
+        if (zonas.length < 2) return null;
+        const opciones = [{ id: '', nombre: 'Todas' }, ...zonas];
+        return h('div', {
+            role: 'group',
+            'aria-label': 'Zona de la etapa',
+            style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', padding: '0 16px 16px' }
+        },
+            h('span', { style: { fontSize: '13px', fontWeight: 600, color: '#374151', marginRight: '4px' } }, 'Zona:'),
+            opciones.map(zona => {
+                const active = selectedZone === zona.id;
+                return h('button', {
+                    key: zona.id || 'todas',
+                    type: 'button',
+                    'aria-pressed': active,
+                    title: zona.estado ? `${zona.nombre} — ${zona.estado}` : 'Todas las zonas de la etapa',
+                    style: stageButtonStyle(active),
+                    onClick: () => setSelectedZone(zona.id)
+                },
+                    zona.estado ? h('span', { style: estadoDotStyle(zona.estado, active) }) : null,
+                    zona.nombre
+                );
+            })
+        );
+    };
+
+    const filasDeEtapa = () => {
+        const filas = stageTable?.filas || [];
+        if (!selectedRegion) return filas;
+        return filas.filter(f => String(f.id_region) === String(selectedRegion));
+    };
+
+    const mensajeEtapaVacia = () => {
+        if (stageTable?.error) return 'No se pudo cargar la etapa';
+        if (!stageTable?.instancias) return 'Esta etapa todavía no tiene equipos asignados';
+        return activeTab === 'clasificados'
+            ? 'Todavía no hay equipos clasificados en esta etapa'
+            : 'No hay equipos de esta etapa para los filtros seleccionados';
+    };
+
+    const renderEtapa = () => {
+        if (loading || !stageTable) return h(Loading, { message: 'Cargando etapa...' });
+        const evaluacion = stageTable.etapa?.modalidad === 'EVALUACION';
+        const todas = filasDeEtapa();
+        const filas = activeTab === 'clasificados' ? todas.filter(f => f.clasificado) : todas;
+        const columnas = evaluacion
+            ? ['Pos', 'Equipo', 'Región', 'Institución', 'Presentaciones', 'Puntaje', 'Estado']
+            : ['Pos', 'Equipo', 'Región', 'Institución', 'Pts', 'PJ', 'PG', 'PE', 'PP', 'GF', 'GC', 'Estado'];
+
+        const celdas = (f) => evaluacion
+            ? [
+                h(TableCell, { key: 'pr' }, String(f.presentaciones || 0)),
+                h(TableCell, { key: 'pu', style: { fontWeight: 700, color: '#2563eb' } }, f.puntaje_promedio != null ? String(f.puntaje_promedio) : '-')
+            ]
+            : [
+                h(TableCell, { key: 'pts', style: { fontWeight: 700, color: '#2563eb' } }, String(f.puntos || 0)),
+                ...['pj', 'pg', 'pe', 'pp', 'gf', 'gc'].map(c => h(TableCell, { key: c }, String(f[c] || 0)))
+            ];
+
+        const vacio = (mensaje) => h(Table, null,
+            h(TableHeader, null, columnas.map(c => h(TableHeaderCell, { key: c }, c))),
+            h('tbody', null,
+                h(TableRow, null,
+                    h(TableCell, { colSpan: columnas.length, style: { textAlign: 'center', color: '#9ca3af', padding: '24px' } }, mensaje)
+                )
+            )
+        );
+
+        const zonas = zonasDeLaEtapa().filter(z => !selectedZone || z.id === selectedZone);
+        if (zonas.length === 0) return vacio(mensajeEtapaVacia());
+
+        const paneles = zonas
+            .map(zona => ({ zona, propias: filas.filter(f => String(f.id_etapa_instancia) === zona.id) }))
+            .filter(({ propias }) => selectedZone || propias.length > 0);
+        if (paneles.length === 0) return vacio(mensajeEtapaVacia());
+
+        return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '16px', padding: '0 16px 16px' } },
+            paneles.map(({ zona, propias }) => {
+                const delaZona = (stageTable.filas || []).filter(f => String(f.id_etapa_instancia) === zona.id);
+                const clasificados = delaZona.filter(f => f.clasificado).length;
+                const jugados = evaluacion
+                    ? delaZona.reduce((t, f) => t + Number(f.presentaciones || 0), 0)
+                    : Math.round(delaZona.reduce((t, f) => t + Number(f.pj || 0), 0) / 2);
+                return h('section', {
+                    key: zona.id,
+                    'aria-label': zona.nombre,
+                    style: { border: '1px solid #e5e7eb', borderRadius: '10px', overflow: 'hidden', backgroundColor: '#ffffff' }
+                },
+                    h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', padding: '12px 16px', backgroundColor: '#f9fafb', borderBottom: '1px solid #e5e7eb' } },
+                        h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } },
+                            h('strong', { style: { fontSize: '15px', color: '#111827' } }, zona.nombre),
+                            h(Badge, { variant: zona.estado === 'Finalizada' ? 'blue' : 'yellow' }, zona.estado || 'Pendiente')
+                        ),
+                        h('div', { style: { fontSize: '13px', color: '#6b7280' } },
+                            `${delaZona.length} equipos · ${clasificados} clasificados · ${jugados} ${evaluacion ? 'presentaciones' : 'partidos jugados'}`
+                        )
+                    ),
+                    propias.length === 0
+                        ? vacio(activeTab === 'clasificados' ? 'Todavía no hay equipos clasificados en esta zona' : 'No hay equipos de esta zona para los filtros seleccionados')
+                        : h(Table, null,
+                            h(TableHeader, null, columnas.map(c => h(TableHeaderCell, { key: c }, c))),
+                            h('tbody', null,
+                                propias.map(f =>
+                                    h(TableRow, { key: `${f.id_etapa_instancia}-${f.id_equipo}` },
+                                        h(TableCell, null, f.posicion != null ? String(f.posicion) : '-'),
+                                        h(TableCell, { style: { fontWeight: 500 } }, f.equipo_nombre),
+                                        h(TableCell, null, f.region_nombre || '-'),
+                                        h(TableCell, null, f.institucion_nombre || '-'),
+                                        ...celdas(f),
+                                        h(TableCell, null,
+                                            f.clasificado
+                                                ? h(Badge, { variant: 'green' }, 'Clasificado')
+                                                : (f.instancia_estado === 'Finalizada' ? '-' : h(Badge, { variant: 'yellow' }, 'En juego'))
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                );
+            })
+        );
+    };
 
     const renderFilters = () =>
         h('div', { style: { display: 'flex', gap: '16px', marginBottom: '20px', padding: '16px', flexWrap: 'wrap' } },
@@ -125,7 +373,7 @@ export function StandingsPage() {
                 h('label', { style: styles.formLabel }, 'Torneo'),
                 h('select', {
                     value: selectedTournament,
-                    onChange: (e) => setSelectedTournament(e.target.value),
+                    onChange: (e) => cambiarTorneo(e.target.value),
                     style: { ...styles.formSelect, width: '100%' }
                 },
                     h('option', { value: '' }, 'Todos los torneos'),
@@ -236,7 +484,11 @@ export function StandingsPage() {
             h('button', { style: tabStyle(activeTab === 'clasificados'), onClick: () => setActiveTab('clasificados') }, 'Clasificados')
         ),
         renderFilters(),
-        activeTab === 'posiciones' ? renderPosiciones() : renderClasificados()
+        renderStageSelector(),
+        renderZoneSelector(),
+        selectedStage
+            ? renderEtapa()
+            : (activeTab === 'posiciones' ? renderPosiciones() : renderClasificados())
     );
 }
 

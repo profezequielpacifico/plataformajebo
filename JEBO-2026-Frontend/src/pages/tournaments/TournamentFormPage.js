@@ -10,7 +10,7 @@ import { Modal } from '../../components/ui/Modal.js';
 import { CalendarField } from '../../components/ui/CalendarField.js';
 import { IconSave, IconArrowLeft, IconPlus, IconTrash, IconCheck, IconFileText, IconEdit } from '../../components/icons/index.js';
 import { useResponsive } from '../../hooks/useResponsive.js';
-import disciplineService from '../../services/disciplineService.js';
+import { disciplinasFijas } from './disciplinas.js';
 import tournamentService from '../../services/tournamentService.js';
 import { stageService } from '../../services/stageService.js';
 import { hoyArgentina, instanteAFechaHoraArgentina, fechaHoraArgentinaAInstante, formatearFecha } from '../../services/dateService.js';
@@ -31,6 +31,10 @@ const EXTRA_RANGE_COLORS = [
 
 const STEP_LABELS = ['Información General', 'Fechas Inscripción', 'Etapas del Torneo'];
 
+const MODALIDADES_TORNEO = [
+    { value: 'ROUND_ROBIN', label: 'Round Robin' }
+];
+
 const STATUS_BADGES = {
     'Programado': { backgroundColor: '#fef3c7', color: '#92400e' },
     'Pendiente': { backgroundColor: '#fef3c7', color: '#92400e' },
@@ -49,6 +53,7 @@ export function TournamentFormPage({ onNavigate, pageParams, readOnly }) {
         descripcion: '',
         edicion: '2026',
         id_disciplina: '',
+        modalidad: 'ROUND_ROBIN',
         fecha_inicio: hoyArgentina(),
         fecha_fin: '',
         fecha_inscripcion_inicio: '',
@@ -426,6 +431,7 @@ function mapTournamentToForm(data) {
         nombre: data.nombre || '',
         edicion: data.categoria || '',
         id_disciplina: String(data.id_disciplina || ''),
+        modalidad: 'ROUND_ROBIN',
         fecha_inicio: data.fecha_inicio ? data.fecha_inicio.split('T')[0] : '',
         fecha_fin: data.fecha_fin ? data.fecha_fin.split('T')[0] : '',
         descripcion: data.descripcion || '',
@@ -458,7 +464,7 @@ function mapStageToEtapa(s) {
 
 async function loadDisciplines(setDisciplines, setErrorAlert) {
     try {
-        const discRes = await disciplineService.getAll({ limit: 100 });
+        const discRes = await disciplinasFijas();
         setDisciplines(discRes.data || []);
     } catch {
         setErrorAlert({ show: true, title: 'Error de carga', message: 'Error al cargar disciplinas', suggestion: '' });
@@ -765,6 +771,19 @@ function renderStep1(ctx) {
                     )
                 ),
                 renderFieldError(errors.id_disciplina)
+            ),
+
+            h('div', null,
+                h('label', { style: styles.formLabel, htmlFor: 'modalidad-torneo' }, 'Modalidad del torneo *'),
+                h('select', {
+                    id: 'modalidad-torneo',
+                    style: styles.formSelect,
+                    value: formData.modalidad || 'ROUND_ROBIN',
+                    disabled: readOnly,
+                    onChange: e => updateFormField(setFormData, formData, 'modalidad', e.target.value, errors, setErrors, 'modalidad')
+                },
+                    MODALIDADES_TORNEO.map(m => h('option', { key: m.value, value: m.value }, m.label))
+                )
             )
         ),
 

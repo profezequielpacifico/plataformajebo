@@ -24,6 +24,7 @@ export const ROUTES = {
     TOURNAMENTS_VIEW: 'tournaments-view',
     TOURNAMENT_REGISTRATION: 'tournament-registration',
     TOURNAMENT_STAGES: 'tournaments-stages',
+    TOURNAMENT_ZONES: 'zones',
     ENROLLED_TEAMS: 'enrolled-teams',
     STAGES: 'stages',
     COMPETENCIAS: 'competencias',
