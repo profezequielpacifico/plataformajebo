@@ -42,10 +42,25 @@ const estadoDotStyle = (estado, active) => ({
     backgroundColor: active ? '#ffffff' : (ESTADO_ETAPA_COLOR[estado] || '#9ca3af')
 });
 
-const etapaParaMostrar = (etapas) => {
+const etapasCandidatas = (etapas) => {
     const porOrdenDesc = etapas.slice().sort((a, b) => (b.orden || 0) - (a.orden || 0));
-    const elegida = porOrdenDesc.find(e => e.estado === 'En Progreso') || porOrdenDesc.find(e => e.estado === 'Finalizada');
-    return elegida ? String(elegida.id_etapa) : '';
+    return [
+        ...porOrdenDesc.filter(e => e.estado === 'En Progreso'),
+        ...porOrdenDesc.filter(e => e.estado === 'Finalizada')
+    ];
+};
+
+const etapaParaMostrar = async (etapas) => {
+    for (const etapa of etapasCandidatas(etapas)) {
+        const id = String(etapa.id_etapa);
+        try {
+            const tabla = await stageInstanceService.getTablaEtapa(id);
+            if (Array.isArray(tabla?.filas) && tabla.filas.length > 0) return id;
+        } catch {
+            continue;
+        }
+    }
+    return '';
 };
 
 const listaDe = (res) => {
@@ -120,16 +135,20 @@ export function StandingsPage() {
 
     useEffect(() => {
         if (!selectedTournament) return;
+        let vigente = true;
         stageService.getAll({ id_torneo: selectedTournament })
-            .then(res => {
+            .then(async res => {
                 const propias = listaDe(res).filter(e => String(e.id_torneo) === String(selectedTournament));
+                if (!vigente) return;
                 setStages(propias.slice().sort((a, b) => (a.orden || 0) - (b.orden || 0)));
-                setSelectedStage(etapaParaMostrar(propias));
+                const elegida = await etapaParaMostrar(propias);
+                if (vigente) setSelectedStage(actual => actual || elegida);
             })
             .catch(err => {
                 console.error('Error fetching stages', err);
                 setStages([]);
             });
+        return () => { vigente = false; };
     }, [selectedTournament]);
 
     const fetchStageTable = async () => {
