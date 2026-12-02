@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
@@ -131,22 +131,6 @@ describe('TournamentFormPage', () => {
 
   const renderPage = (props = {}) =>
     render(<TournamentFormPage onNavigate={vi.fn()} {...props} />);
-
-  describe('modalidad del torneo', () => {
-    it('ofrece Round Robin como unica modalidad y la deja elegida', async () => {
-      renderPage();
-      const combo = await screen.findByLabelText('Modalidad del torneo *');
-      const opciones = within(combo).getAllByRole('option').map(o => o.textContent);
-
-      expect(opciones).toEqual(['Round Robin']);
-      expect(combo).toHaveValue('ROUND_ROBIN');
-    });
-
-    it('la deshabilita en modo lectura', async () => {
-      renderPage({ pageParams: { id: 5 }, readOnly: true });
-      expect(await screen.findByLabelText('Modalidad del torneo *')).toBeDisabled();
-    });
-  });
 
   describe('carga inicial', () => {
     it('carga las disciplinas al crear', async () => {

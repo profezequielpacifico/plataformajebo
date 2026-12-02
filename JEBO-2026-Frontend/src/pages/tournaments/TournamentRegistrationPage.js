@@ -5,7 +5,7 @@ import { Loading } from '../../components/ui/Loading.js';
 import { IconSave, IconPlus, IconTrash } from '../../components/icons/index.js';
 import teamService from '../../services/teamService.js';
 import tournamentService from '../../services/tournamentService.js';
-import { disciplinasFijas } from './disciplinas.js';
+import disciplineService from '../../services/disciplineService.js';
 
 const { createElement: h } = React;
 
@@ -22,7 +22,7 @@ async function loadRegistrationData(setTeams, setDisciplines, setLoading) {
         setLoading(true);
         const [teamsRes, disciplinesRes] = await Promise.all([
             teamService.getTodos().catch((e) => { console.error('Error loading teams:', e); return []; }),
-            disciplinasFijas().catch((e) => { console.error('Error loading disciplines:', e); return []; })
+            disciplineService.getAll().catch((e) => { console.error('Error loading disciplines:', e); return []; })
         ]);
         const teamsList = Array.isArray(teamsRes) ? teamsRes : (teamsRes?.data || teamsRes?.rows || []);
         const disciplinesList = Array.isArray(disciplinesRes) ? disciplinesRes : (disciplinesRes?.data || disciplinesRes?.rows || []);
