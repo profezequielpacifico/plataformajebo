@@ -35,6 +35,7 @@ const MatchFormPage = lazyPage(() => import('./pages/matches/MatchFormPage.js'),
 const MatchDetailPage = lazyPage(() => import('./pages/matches/MatchDetailPage.js'), 'MatchDetailPage');
 const MatchLivePage = lazyPage(() => import('./pages/matches/MatchLivePage.js'), 'MatchLivePage');
 const MisPartidosPage = lazyPage(() => import('./pages/matches/MisPartidosPage.js'), 'MisPartidosPage');
+const TournamentZonesPage = lazyPage(() => import('./pages/tournaments/TournamentZonesPage.js'), 'TournamentZonesPage');
 const StandingsPage = lazyPage(() => import('./pages/standings/StandingsPage.js'), 'StandingsPage');
 const QualifiedPage = lazyPage(() => import('./pages/standings/QualifiedPage.js'), 'QualifiedPage');
 const FinalPage = lazyPage(() => import('./pages/standings/FinalPage.js'), 'FinalPage');
@@ -147,6 +148,7 @@ const PAGE_RENDERERS = {
     [ROUTES.MATCHES_DETAIL]: (ctx) => renderProtectedPage(ctx, MatchDetailPage, { matchId: ctx.matchId }),
     [ROUTES.MATCH_LIVE]: (ctx) => renderProtectedPage(ctx, MatchLivePage, { matchId: ctx.matchId }),
     [ROUTES.STANDINGS]: (ctx) => renderProtectedPage(ctx, StandingsPage),
+    [ROUTES.TOURNAMENT_ZONES]: (ctx) => renderProtectedPage(ctx, TournamentZonesPage),
     [ROUTES.REGIONS]: (ctx) => renderProtectedPage(ctx, RegionsPage),
     [ROUTES.LOCALITIES]: (ctx) => renderProtectedPage(ctx, LocalitiesListPage),
     [ROUTES.LOCALITIES_NEW]: (ctx) => renderProtectedPage(ctx, LocalitiesFormPage),

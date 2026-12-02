@@ -25,6 +25,8 @@ const MAPA = [
   ['etapa.routes.js | DELETE /:id', 'requireAdminOrAbove'],
   ['etapa_instancia.routes.js | GET /torneo/:torneoId', 'requireAdminOrAbove'],
   ['etapa_instancia.routes.js | GET /:id', 'requireAdminOrAbove'],
+  ['etapa_instancia.routes.js | GET /etapa/:etapaId/zonas', 'requireAdminOrAbove'],
+  ['etapa_instancia.routes.js | PUT /etapa/:etapaId/zonas', 'requireAdminOrAbove'],
   ['etapa_instancia.routes.js | POST /etapa/:etapaId/preparar', 'requireAdminOrAbove'],
   ['etapa_instancia.routes.js | POST /:id/encuentros', 'requireAdminOrAbove'],
   ['etapa_instancia.routes.js | POST /:id/participantes', 'requireAdminOrAbove'],
@@ -125,14 +127,14 @@ describe('mapa de permisos por endpoint (F1.4)', () => {
       for (const g of guards.split(',')) conteo[g] = (conteo[g] || 0) + 1;
     }
     expect(conteo).toEqual({
-      requireAdminOrAbove: 46,
+      requireAdminOrAbove: 48,
       requireSuperAdmin: 14,
       gestionarPresentacion: 8,
       operarPartido: 9,
       evaluarPresentacion: 4,
       gestionarEquipoPropio: 5
     });
-    expect(actual.length).toBe(86);
+    expect(actual.length).toBe(88);
   });
 
   it('ningun endpoint del mapa perdio su permiso', () => {
