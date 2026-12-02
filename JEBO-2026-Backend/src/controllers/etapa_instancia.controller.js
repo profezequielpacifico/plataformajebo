@@ -20,6 +20,33 @@ class EtapaInstanciaController {
     }
   }
 
+  async tablaPorEtapa(req, res, next) {
+    try {
+      const data = await etapaInstanciaService.tablaPorEtapa(req.params.etapaId, { alcance: req.alcance });
+      res.status(HTTP_STATUS.OK).json(formatResponse(data));
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async zonasDeEtapa(req, res, next) {
+    try {
+      const data = await etapaInstanciaService.zonasDeEtapa(req.params.etapaId);
+      res.status(HTTP_STATUS.OK).json(formatResponse(data));
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async registrarZonas(req, res, next) {
+    try {
+      const data = await etapaInstanciaService.registrarZonas(req.params.etapaId, req.body.zonas, this._context(req));
+      res.status(HTTP_STATUS.OK).json(formatResponse(data, 'Zonas registradas'));
+    } catch (err) {
+      next(err);
+    }
+  }
+
   async detalle(req, res, next) {
     try {
       const data = await etapaInstanciaService.detalle(req.params.id);
