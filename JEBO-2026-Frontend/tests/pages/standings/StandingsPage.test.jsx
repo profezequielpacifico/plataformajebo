@@ -146,6 +146,15 @@ describe('StandingsPage', () => {
       expect(await screen.findByRole('region', { name: 'Zona A' })).toBeInTheDocument();
     });
 
+    it('si la etapa en curso no tiene equipos abre la anterior que sí tiene', async () => {
+      stageInstanceService.getTablaEtapa.mockImplementation(async (id) =>
+        id === '24' ? { etapa: { modalidad: 'LIGA' }, instancias: 0, filas: [] } : TABLA_INTERREGIONAL);
+      const grupo = await conTorneo();
+
+      await waitFor(() => expect(within(grupo).getByRole('button', { name: /Interregional/ })).toHaveAttribute('aria-pressed', 'true'));
+      expect(await screen.findByRole('region', { name: 'Zona A' })).toBeInTheDocument();
+    });
+
     it('si ninguna etapa está en curso abre la última finalizada', async () => {
       stageService.getAll.mockResolvedValue({ data: [
         { id_etapa: 23, id_torneo: 6, nombre: 'Interregional', orden: 3, estado: 'Finalizada' },

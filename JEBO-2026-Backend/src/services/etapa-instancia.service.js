@@ -351,12 +351,7 @@ class EtapaInstanciaService {
     );
     const idsVisibles = new Set(visibles.map((f) => f.id_equipo));
 
-    const regiones = idsVisibles.size === 0 ? [] : await knex('equipo as e')
-      .leftJoin('localidad as l', 'l.id_localidad', 'e.id_localidad')
-      .leftJoin('region as r', 'r.id_region', 'l.id_region')
-      .whereIn('e.id_equipo', [...idsVisibles])
-      .select('e.id_equipo', 'r.id_region', 'r.nombre as region_nombre');
-    const regionPorEquipo = new Map(regiones.map((r) => [r.id_equipo, r]));
+    const regionPorEquipo = await this._regionesDeEquipos([...idsVisibles]);
 
     const filas = [];
     for (const instancia of instancias) {
@@ -386,6 +381,22 @@ class EtapaInstanciaService {
       instancias: instancias.length,
       filas
     };
+  }
+
+  async _regionesDeEquipos(idsEquipos, db = knex) {
+    if (idsEquipos.length === 0) return new Map();
+    const filas = await db('equipo as e')
+      .leftJoin('localidad as l', 'l.id_localidad', 'e.id_localidad')
+      .leftJoin('institucion as i', 'i.id_institucion', 'e.id_institucion')
+      .leftJoin('region as r', 'r.id_region', db.raw(`COALESCE(l.id_region, (
+        SELECT ld.id_region FROM localidad ld
+        WHERE ld.id_distrito = i.id_distrito AND ld.id_region IS NOT NULL
+        ORDER BY ld.id_localidad
+        LIMIT 1
+      ))`))
+      .whereIn('e.id_equipo', idsEquipos)
+      .select('e.id_equipo', 'r.id_region', 'r.nombre as region_nombre');
+    return new Map(filas.map((f) => [f.id_equipo, { id_region: f.id_region, region_nombre: f.region_nombre }]));
   }
 
   async zonasDeEtapa(idEtapa) {
