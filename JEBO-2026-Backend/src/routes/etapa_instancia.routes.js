@@ -8,6 +8,15 @@ const router = Router();
 const idValido = (nombre) => param(nombre).isInt({ min: 1 }).withMessage('Identificador inválido');
 
 router.get('/torneo/:torneoId', authenticate, requireAdminOrAbove, [idValido('torneoId')], validate, etapaInstanciaController.listarPorTorneo);
+router.get('/etapa/:etapaId/tabla', authenticate, [idValido('etapaId')], validate, etapaInstanciaController.tablaPorEtapa);
+router.get('/etapa/:etapaId/zonas', authenticate, requireAdminOrAbove, [idValido('etapaId')], validate, etapaInstanciaController.zonasDeEtapa);
+router.put('/etapa/:etapaId/zonas', authenticate, requireAdminOrAbove, [
+  idValido('etapaId'),
+  body('zonas').isArray({ min: 1, max: 64 }).withMessage('zonas debe ser una lista de 1 a 64 zonas'),
+  body('zonas.*.nombre').isString().isLength({ min: 1, max: 100 }).withMessage('Nombre de zona inválido'),
+  body('zonas.*.regiones').isArray({ min: 1 }).withMessage('Cada zona necesita al menos una región'),
+  body('zonas.*.regiones.*').isInt({ min: 1 }).withMessage('Región inválida')
+], validate, etapaInstanciaController.registrarZonas);
 router.post('/etapa/:etapaId/preparar', authenticate, requireAdminOrAbove, [
   idValido('etapaId'),
   body('zonas').optional().isArray({ min: 1, max: 64 }).withMessage('zonas debe ser una lista de 1 a 64 zonas'),
