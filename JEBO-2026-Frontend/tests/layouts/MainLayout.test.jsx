@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import { MainLayout } from '../../src/layouts/MainLayout.js';
+import pkg from '../../package.json';
 
 const sidebar = () => screen.getByAltText('JEBO').closest('div').parentElement;
 
@@ -44,6 +45,12 @@ describe('MainLayout', () => {
     renderLayout();
 
     expect(screen.getByAltText('E.E.S.T. N° 2 Manuel Mateo, San Vicente')).toHaveAttribute('src', '/branding/escudo-eest2.svg');
+  });
+
+  it('muestra la version que esta corriendo al pie del menu', () => {
+    renderLayout();
+
+    expect(screen.getByText(`v${pkg.version}`)).toBeInTheDocument();
   });
 
   it('agrupa el menu por secciones', () => {
