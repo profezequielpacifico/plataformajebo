@@ -1,5 +1,6 @@
 const knex = require('../config/knex');
 const bitacoraService = require('./bitacora.service');
+const alcanceService = require('./alcance.service');
 const fixtureService = require('./fixture.service');
 const { ordenarTabla, resolverCorte, resolverConDesempate, repartirEnZonas, criteriosFinales } = require('./tabla-instancia');
 const { NotFoundError, BusinessError } = require('../utils/errors');
@@ -331,6 +332,181 @@ class EtapaInstanciaService {
       .count('* as n')
       .first();
     return Number(fila.n);
+  }
+
+  async tablaPorEtapa(idEtapa, { alcance } = {}) {
+    const etapa = await this._etapaConTorneo(idEtapa);
+    const modalidad = this._modalidad(etapa);
+    const instancias = await knex('etapa_instancia')
+      .where('id_etapa', idEtapa)
+      .orderBy('id_etapa_instancia');
+
+    const visibles = await alcanceService.filtrarPorEquipos(
+      knex('instancia_participante as ip')
+        .join('etapa_instancia as ei', 'ei.id_etapa_instancia', 'ip.id_etapa_instancia')
+        .where('ei.id_etapa', idEtapa)
+        .select('ip.id_equipo'),
+      alcance,
+      ['ip.id_equipo']
+    );
+    const idsVisibles = new Set(visibles.map((f) => f.id_equipo));
+
+    const regiones = idsVisibles.size === 0 ? [] : await knex('equipo as e')
+      .leftJoin('localidad as l', 'l.id_localidad', 'e.id_localidad')
+      .leftJoin('region as r', 'r.id_region', 'l.id_region')
+      .whereIn('e.id_equipo', [...idsVisibles])
+      .select('e.id_equipo', 'r.id_region', 'r.nombre as region_nombre');
+    const regionPorEquipo = new Map(regiones.map((r) => [r.id_equipo, r]));
+
+    const filas = [];
+    for (const instancia of instancias) {
+      const tabla = await this._tabla(instancia.id_etapa_instancia, etapa, modalidad);
+      for (const fila of tabla) {
+        if (!idsVisibles.has(fila.id_equipo)) continue;
+        const region = regionPorEquipo.get(fila.id_equipo) || {};
+        filas.push({
+          ...fila,
+          instancia_nombre: instancia.nombre,
+          instancia_estado: instancia.estado,
+          id_region: region.id_region || null,
+          region_nombre: region.region_nombre || null
+        });
+      }
+    }
+
+    return {
+      etapa: {
+        id_etapa: etapa.id_etapa,
+        id_torneo: etapa.id_torneo,
+        nombre: etapa.nombre,
+        estado: etapa.estado,
+        orden: etapa.orden,
+        modalidad
+      },
+      instancias: instancias.length,
+      filas
+    };
+  }
+
+  async zonasDeEtapa(idEtapa) {
+    const etapa = await this._etapaConTorneo(idEtapa);
+    const instancias = await knex('etapa_instancia as ei')
+      .where('ei.id_etapa', idEtapa)
+      .orderBy('ei.nombre')
+      .select(
+        'ei.id_etapa_instancia', 'ei.nombre', 'ei.estado',
+        knex.raw('(SELECT count(*)::int FROM instancia_participante ip WHERE ip.id_etapa_instancia = ei.id_etapa_instancia) AS equipos'),
+        knex.raw('(SELECT count(*)::int FROM partido p WHERE p.id_etapa_instancia = ei.id_etapa_instancia) AS partidos')
+      );
+    const territorios = instancias.length === 0 ? [] : await knex('etapa_instancia_territorio as t')
+      .join('region as r', 'r.id_region', 't.id_region')
+      .whereIn('t.id_etapa_instancia', instancias.map((i) => i.id_etapa_instancia))
+      .orderBy('r.id_region')
+      .select('t.id_etapa_instancia', 'r.id_region', 'r.nombre');
+
+    return {
+      etapa: { id_etapa: etapa.id_etapa, id_torneo: etapa.id_torneo, nombre: etapa.nombre, estado: etapa.estado },
+      zonas: instancias.map((i) => ({
+        ...i,
+        regiones: territorios
+          .filter((t) => t.id_etapa_instancia === i.id_etapa_instancia)
+          .map((t) => ({ id_region: t.id_region, nombre: t.nombre }))
+      }))
+    };
+  }
+
+  _validarZonasPorRegion(zonas, idsRegionValidos) {
+    if (!Array.isArray(zonas) || zonas.length === 0) throw new BusinessError('Cargá al menos una zona');
+    const nombres = new Set();
+    const usadas = new Map();
+    return zonas.map((zona) => {
+      const nombre = String(zona.nombre || '').trim();
+      if (!nombre) throw new BusinessError('Cada zona necesita un nombre');
+      if (nombres.has(nombre)) throw new BusinessError(`La zona "${nombre}" aparece más de una vez`);
+      nombres.add(nombre);
+      const regiones = [...new Set((zona.regiones || []).map(Number))];
+      if (regiones.length === 0) throw new BusinessError(`La zona "${nombre}" no tiene regiones`);
+      for (const id of regiones) {
+        if (!idsRegionValidos.has(id)) throw new BusinessError(`La región ${id} no existe`);
+        if (usadas.has(id)) throw new BusinessError(`La región ${id} está en "${usadas.get(id)}" y en "${nombre}"`);
+        usadas.set(id, nombre);
+      }
+      return { nombre, regiones };
+    });
+  }
+
+  async registrarZonas(idEtapa, zonas, context = {}) {
+    const resultado = await knex.transaction(async (trx) => {
+      const etapa = await this._etapaConTorneo(idEtapa, trx);
+      await trx('etapa').where('id_etapa', idEtapa).forUpdate().first();
+
+      const idsRegion = new Set((await trx('region').pluck('id_region')).map(Number));
+      const validas = this._validarZonasPorRegion(zonas, idsRegion);
+
+      const previas = await trx('etapa_instancia').where('id_etapa', idEtapa);
+      if (previas.some((i) => i.estado === ESTADO_FINALIZADA)) {
+        throw new BusinessError('La etapa ya tiene zonas finalizadas: no se pueden volver a registrar');
+      }
+      const idsPrevias = previas.map((i) => i.id_etapa_instancia);
+      if (idsPrevias.length > 0) {
+        const usados = await trx('instancia_participante').whereIn('id_instancia_origen', idsPrevias).count('* as n').first();
+        if (Number(usados.n) > 0) {
+          throw new BusinessError('Una etapa posterior ya tomó equipos de esta: no se pueden volver a registrar las zonas');
+        }
+        await trx('partido').whereIn('id_etapa_instancia', idsPrevias).update({ id_etapa_instancia: null });
+        await trx('etapa_instancia').whereIn('id_etapa_instancia', idsPrevias).del();
+      }
+
+      const inscriptos = await trx('posicion').where('id_torneo', etapa.id_torneo).pluck('id_equipo');
+      const conRegion = await this._conTerritorio(inscriptos.map((id_equipo) => ({ id_equipo, motivo: 'INSCRIPCION' })), trx);
+      const regionDe = new Map(conRegion.map((c) => [c.id_equipo, Number(c.id_region)]));
+
+      const resumen = [];
+      for (const zona of validas) {
+        const equipos = conRegion.filter((c) => zona.regiones.includes(Number(c.id_region)));
+        const [instancia] = await trx('etapa_instancia')
+          .insert({ id_etapa: idEtapa, nombre: zona.nombre, estado: 'Pendiente' })
+          .returning('*');
+        await trx('etapa_instancia_territorio').insert(
+          zona.regiones.map((id_region) => ({ id_etapa_instancia: instancia.id_etapa_instancia, id_region }))
+        );
+        if (equipos.length > 0) {
+          await trx('instancia_participante').insert(equipos.map((c) => ({
+            id_etapa_instancia: instancia.id_etapa_instancia,
+            id_equipo: c.id_equipo,
+            motivo: 'INSCRIPCION'
+          })));
+        }
+
+        const ids = equipos.map((c) => c.id_equipo);
+        const partidos = ids.length < 2 ? [] : await trx('partido')
+          .where('id_torneo', etapa.id_torneo)
+          .whereNull('id_etapa_instancia')
+          .whereIn('id_equipo_local', ids)
+          .whereIn('id_equipo_visitante', ids)
+          .pluck('id_partido');
+        if (partidos.length > 0) {
+          await trx('partido').whereIn('id_partido', partidos).update({ id_etapa: idEtapa, id_etapa_instancia: instancia.id_etapa_instancia });
+          await trx('etapa_instancia')
+            .where('id_etapa_instancia', instancia.id_etapa_instancia)
+            .update({ encuentros_generados: true, estado: 'En Progreso' });
+        }
+        resumen.push({ nombre: zona.nombre, regiones: zona.regiones.length, equipos: equipos.length, partidos: partidos.length });
+      }
+
+      const asignadas = new Set(validas.flatMap((z) => z.regiones));
+      const sinZona = conRegion.filter((c) => !asignadas.has(regionDe.get(c.id_equipo)));
+      if (etapa.estado === 'Pendiente') {
+        await trx('etapa').where('id_etapa', idEtapa).update({ estado: 'En Progreso' });
+      }
+      return { zonas: resumen, equipos_sin_zona: sinZona.map((c) => c.equipo_nombre) };
+    });
+
+    await bitacoraService.log({
+      userId: context.userId, action: 'REGISTRAR_ZONAS', entity: 'Etapa', entityId: idEtapa,
+      ip: context.ip, userAgent: context.userAgent, detail: resultado
+    });
+    return resultado;
   }
 
   async listarPorTorneo(idTorneo) {

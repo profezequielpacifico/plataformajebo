@@ -27,6 +27,7 @@ const menuGroups = [
             { id: 'tournament-registration', label: 'Inscripción', icon: IconShield },
             { id: 'enrolled-teams', label: 'Inscriptos', icon: IconShield },
             { id: 'matches', label: 'Partidos', icon: IconGamepad },
+            { id: 'zones', label: 'Zonas', icon: IconMap },
             { id: 'standings', label: 'Clasificación', icon: IconBarChart },
             { id: 'final', label: 'Finales', icon: IconStar }
         ]

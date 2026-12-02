@@ -7,6 +7,18 @@ export const stageInstanceService = {
         return datos(await api.get(`/stage-instances/torneo/${idTorneo}`));
     },
 
+    async getTablaEtapa(idEtapa) {
+        return datos(await api.get(`/stage-instances/etapa/${idEtapa}/tabla`));
+    },
+
+    async getZonas(idEtapa) {
+        return datos(await api.get(`/stage-instances/etapa/${idEtapa}/zonas`));
+    },
+
+    async registrarZonas(idEtapa, zonas) {
+        return datos(await api.put(`/stage-instances/etapa/${idEtapa}/zonas`, { zonas }));
+    },
+
     async getDetalle(id) {
         return datos(await api.get(`/stage-instances/${id}`));
     },
