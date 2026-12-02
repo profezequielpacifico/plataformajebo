@@ -1,7 +1,7 @@
 {
   "name": "jebo-2026",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "JEBO 2026 es un sistema administrativo completo para la gesti\u00f3n de torneos deportivos.",
   "type": "module",
   "scripts": {

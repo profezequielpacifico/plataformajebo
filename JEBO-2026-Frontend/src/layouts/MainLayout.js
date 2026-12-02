@@ -200,7 +200,9 @@ function getBaseStyles(alto, uiScale) {
         sidebarFooter: {
             display: 'flex',
             alignItems: 'center',
+            flexDirection: 'column',
             justifyContent: 'center',
+            gap: '8px',
             marginTop: '24px',
             flexShrink: 0
         },
@@ -527,7 +529,8 @@ function renderSidebar(styles, currentPage, onNavigate, user, setSidebarOpen) {
                 src: '/branding/escudo-eest2.svg',
                 alt: 'E.E.S.T. N° 2 Manuel Mateo, San Vicente',
                 style: { display: 'block', width: '96px', height: 'auto' }
-            })
+            }),
+            React.createElement('span', { style: { fontSize: '11px', color: COLORS.textMedium } }, `v${import.meta.env.VITE_APP_VERSION}`)
         )
     );
 }
