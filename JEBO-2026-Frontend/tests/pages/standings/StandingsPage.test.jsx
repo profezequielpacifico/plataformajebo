@@ -30,8 +30,8 @@ vi.mock('../../../src/services/stageInstanceService.js', () => ({
 }));
 
 const ETAPAS = [
-  { id_etapa: 24, id_torneo: 6, nombre: 'Nacional', orden: 4, estado: 'En Progreso' },
-  { id_etapa: 23, id_torneo: 6, nombre: 'Interregional', orden: 3, estado: 'Finalizada' }
+  { id_etapa: 24, id_torneo: 6, nombre: 'Cierre', orden: 4, estado: 'En Progreso' },
+  { id_etapa: 23, id_torneo: 6, nombre: 'Provincial', orden: 3, estado: 'Finalizada' }
 ];
 
 const filaEtapa = (id, nombre, extra = {}) => ({
@@ -52,7 +52,7 @@ const filaEtapa = (id, nombre, extra = {}) => ({
 });
 
 const TABLA_INTERREGIONAL = {
-  etapa: { id_etapa: 23, nombre: 'Interregional', modalidad: 'LIGA' },
+  etapa: { id_etapa: 23, nombre: 'Provincial', modalidad: 'LIGA' },
   instancias: 1,
   filas: [
     filaEtapa(1, 'Equipo Futbol Región 2'),
@@ -135,14 +135,14 @@ describe('StandingsPage', () => {
       const grupo = await conTorneo();
       expect(stageService.getAll).toHaveBeenCalledWith({ id_torneo: '6' });
       const botones = within(grupo).getAllByRole('button').map(b => b.textContent);
-      expect(botones).toEqual(['General', 'InterregionalFinalizada', 'NacionalEn Progreso']);
+      expect(botones).toEqual(['General', 'ProvincialFinalizada', 'CierreEn Progreso']);
     });
 
     it('al elegir el torneo abre sola la etapa en curso con sus zonas', async () => {
       const grupo = await conTorneo();
 
       await waitFor(() => expect(stageInstanceService.getTablaEtapa).toHaveBeenCalledWith('24'));
-      expect(within(grupo).getByRole('button', { name: /Nacional/ })).toHaveAttribute('aria-pressed', 'true');
+      expect(within(grupo).getByRole('button', { name: /Cierre/ })).toHaveAttribute('aria-pressed', 'true');
       expect(await screen.findByRole('region', { name: 'Zona A' })).toBeInTheDocument();
     });
 
@@ -151,25 +151,39 @@ describe('StandingsPage', () => {
         id === '24' ? { etapa: { modalidad: 'LIGA' }, instancias: 0, filas: [] } : TABLA_INTERREGIONAL);
       const grupo = await conTorneo();
 
-      await waitFor(() => expect(within(grupo).getByRole('button', { name: /Interregional/ })).toHaveAttribute('aria-pressed', 'true'));
+      await waitFor(() => expect(within(grupo).getByRole('button', { name: /Provincial/ })).toHaveAttribute('aria-pressed', 'true'));
       expect(await screen.findByRole('region', { name: 'Zona A' })).toBeInTheDocument();
     });
 
     it('si ninguna etapa está en curso abre la última finalizada', async () => {
       stageService.getAll.mockResolvedValue({ data: [
-        { id_etapa: 23, id_torneo: 6, nombre: 'Interregional', orden: 3, estado: 'Finalizada' },
+        { id_etapa: 23, id_torneo: 6, nombre: 'Provincial', orden: 3, estado: 'Finalizada' },
         { id_etapa: 22, id_torneo: 6, nombre: 'Regional', orden: 2, estado: 'Finalizada' },
-        { id_etapa: 24, id_torneo: 6, nombre: 'Nacional', orden: 4, estado: 'Pendiente' }
+        { id_etapa: 24, id_torneo: 6, nombre: 'Cierre', orden: 4, estado: 'Pendiente' }
       ] });
       const grupo = await conTorneo();
 
       await waitFor(() => expect(stageInstanceService.getTablaEtapa).toHaveBeenCalledWith('23'));
-      expect(within(grupo).getByRole('button', { name: /Interregional/ })).toHaveAttribute('aria-pressed', 'true');
+      expect(within(grupo).getByRole('button', { name: /Provincial/ })).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('no muestra la etapa nacional', async () => {
+      stageService.getAll.mockResolvedValue({ data: [
+        ...ETAPAS,
+        { id_etapa: 25, id_torneo: 6, nombre: 'Nacional', orden: 5, estado: 'En Progreso', ambito: 'NACIONAL' },
+        { id_etapa: 26, id_torneo: 6, nombre: 'Nacional', orden: 6, estado: 'Pendiente' }
+      ] });
+      const grupo = await conTorneo();
+
+      const botones = within(grupo).getAllByRole('button').map(b => b.textContent);
+      expect(botones).toEqual(['General', 'ProvincialFinalizada', 'CierreEn Progreso']);
+      await waitFor(() => expect(stageInstanceService.getTablaEtapa).toHaveBeenCalledWith('24'));
+      expect(stageInstanceService.getTablaEtapa).not.toHaveBeenCalledWith('25');
     });
 
     it('si todas las etapas están pendientes queda en General', async () => {
       stageService.getAll.mockResolvedValue({ data: [
-        { id_etapa: 24, id_torneo: 6, nombre: 'Nacional', orden: 4, estado: 'Pendiente' }
+        { id_etapa: 24, id_torneo: 6, nombre: 'Cierre', orden: 4, estado: 'Pendiente' }
       ] });
       const grupo = await conTorneo();
 
@@ -179,19 +193,19 @@ describe('StandingsPage', () => {
 
     it('al elegir una etapa muestra su tabla por zona', async () => {
       const grupo = await conTorneo();
-      await userEvent.click(within(grupo).getByRole('button', { name: /Interregional/ }));
+      await userEvent.click(within(grupo).getByRole('button', { name: /Provincial/ }));
 
       await waitFor(() => expect(stageInstanceService.getTablaEtapa).toHaveBeenCalledWith('23'));
       expect(await screen.findByText('Equipo Futbol Región 2')).toBeInTheDocument();
       expect(screen.getByRole('region', { name: 'Zona A' })).toBeInTheDocument();
       expect(screen.getByText('Clasificado')).toBeInTheDocument();
       expect(screen.queryByText('Eliminado')).not.toBeInTheDocument();
-      expect(within(grupo).getByRole('button', { name: /Interregional/ })).toHaveAttribute('aria-pressed', 'true');
+      expect(within(grupo).getByRole('button', { name: /Provincial/ })).toHaveAttribute('aria-pressed', 'true');
     });
 
     it('filtra la tabla de la etapa por region', async () => {
       const grupo = await conTorneo();
-      await userEvent.click(within(grupo).getByRole('button', { name: /Interregional/ }));
+      await userEvent.click(within(grupo).getByRole('button', { name: /Provincial/ }));
       await screen.findByText('Equipo Futbol Región 9');
 
       await userEvent.selectOptions(screen.getAllByRole('combobox')[2], '2');
@@ -202,7 +216,7 @@ describe('StandingsPage', () => {
 
     it('en clasificados muestra solo los que pasaron en esa etapa', async () => {
       const grupo = await conTorneo();
-      await userEvent.click(within(grupo).getByRole('button', { name: /Interregional/ }));
+      await userEvent.click(within(grupo).getByRole('button', { name: /Provincial/ }));
       await screen.findByText('Equipo Futbol Región 9');
 
       await userEvent.click(screen.getByRole('button', { name: 'Clasificados' }));
@@ -214,14 +228,14 @@ describe('StandingsPage', () => {
     it('avisa cuando la etapa no tiene equipos asignados', async () => {
       stageInstanceService.getTablaEtapa.mockResolvedValue({ etapa: { modalidad: 'LIGA' }, instancias: 0, filas: [] });
       const grupo = await conTorneo();
-      await userEvent.click(within(grupo).getByRole('button', { name: /Nacional/ }));
+      await userEvent.click(within(grupo).getByRole('button', { name: /Cierre/ }));
 
       expect(await screen.findByText('Esta etapa todavía no tiene equipos asignados')).toBeInTheDocument();
     });
 
     it('volver a General muestra el acumulado del torneo', async () => {
       const grupo = await conTorneo();
-      await userEvent.click(within(grupo).getByRole('button', { name: /Interregional/ }));
+      await userEvent.click(within(grupo).getByRole('button', { name: /Provincial/ }));
       await screen.findByText('Equipo Futbol Región 9');
       teamService.getEnrolled.mockClear();
 
@@ -233,7 +247,7 @@ describe('StandingsPage', () => {
 
     it('cambiar de torneo vuelve a General', async () => {
       const grupo = await conTorneo();
-      await userEvent.click(within(grupo).getByRole('button', { name: /Interregional/ }));
+      await userEvent.click(within(grupo).getByRole('button', { name: /Provincial/ }));
       await userEvent.selectOptions(screen.getAllByRole('combobox')[1], '');
 
       expect(await screen.findByText('Elegí un torneo para ver sus etapas')).toBeInTheDocument();
@@ -242,7 +256,7 @@ describe('StandingsPage', () => {
   
     describe('paneles por zona', () => {
       const DOS_ZONAS = {
-        etapa: { id_etapa: 23, nombre: 'Interregional', modalidad: 'LIGA' },
+        etapa: { id_etapa: 23, nombre: 'Provincial', modalidad: 'LIGA' },
         instancias: 2,
         filas: [
           filaEtapa(1, 'Equipo Zona A Uno'),
@@ -254,7 +268,7 @@ describe('StandingsPage', () => {
       const conDosZonas = async () => {
         stageInstanceService.getTablaEtapa.mockResolvedValue(DOS_ZONAS);
         const grupo = await conTorneo();
-        await userEvent.click(within(grupo).getByRole('button', { name: /Interregional/ }));
+        await userEvent.click(within(grupo).getByRole('button', { name: /Provincial/ }));
         return screen.findByRole('group', { name: 'Zona de la etapa' });
       };
 
@@ -286,8 +300,8 @@ describe('StandingsPage', () => {
         const zonas = await conDosZonas();
         await userEvent.click(within(zonas).getByRole('button', { name: 'Zona B' }));
         const etapas = screen.getByRole('group', { name: 'Etapa del torneo' });
-        await userEvent.click(within(etapas).getByRole('button', { name: /Nacional/ }));
-        await userEvent.click(within(etapas).getByRole('button', { name: /Interregional/ }));
+        await userEvent.click(within(etapas).getByRole('button', { name: /Cierre/ }));
+        await userEvent.click(within(etapas).getByRole('button', { name: /Provincial/ }));
 
         const otraVez = await screen.findByRole('group', { name: 'Zona de la etapa' });
         expect(within(otraVez).getByRole('button', { name: 'Todas' })).toHaveAttribute('aria-pressed', 'true');
@@ -295,7 +309,7 @@ describe('StandingsPage', () => {
 
       it('no muestra selector de zona si la etapa tiene una sola', async () => {
         const grupo = await conTorneo();
-        await userEvent.click(within(grupo).getByRole('button', { name: /Interregional/ }));
+        await userEvent.click(within(grupo).getByRole('button', { name: /Provincial/ }));
         await screen.findByText('Equipo Futbol Región 2');
 
         expect(screen.queryByRole('group', { name: 'Zona de la etapa' })).not.toBeInTheDocument();

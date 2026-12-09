@@ -206,11 +206,12 @@ describe('etapaReglas', () => {
     expect(describirOrigen({ origen_tipo: 'MANUAL' })).toBe('carga manual');
     expect(describirOrigen({ origen_tipo: 'ETAPA' })).toBe('clasificados de la etapa anterior');
     expect(describirOrigen({ origen_tipo: 'ETAPA', origen_ambito: 'DISTRITO' })).toBe('clasificados de los distritos');
+    expect(describirOrigen({ origen_tipo: 'ETAPA', origen_ambito: 'INTERREGIONAL' })).toBe('clasificados de la etapa provincial');
   });
 
   it('arma las cuatro etapas JEBO encadenadas', () => {
     const etapas = crearEtapasJebo('MARCADOR');
-    expect(etapas.map((e) => e.nombre)).toEqual(['Distrital', 'Regional', 'Interregional', 'Nacional']);
+    expect(etapas.map((e) => e.nombre)).toEqual(['Distrital', 'Regional', 'Provincial', 'Nacional']);
     expect(etapas[1].origen_ambito).toBe('DISTRITO');
     expect(etapas[3].es_final).toBe(true);
     expect(crearEtapasJebo('EVALUACION')[0].tipo).toBe('EVALUACION');
