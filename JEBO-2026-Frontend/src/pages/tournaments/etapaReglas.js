@@ -1,7 +1,7 @@
 export const ETIQUETAS_AMBITO = {
     DISTRITO: 'Distrito',
     REGION: 'Región',
-    INTERREGIONAL: 'Interregional',
+    INTERREGIONAL: 'Provincial',
     NACIONAL: 'Nacional',
     PERSONALIZADO: 'Personalizado'
 };
@@ -16,7 +16,7 @@ export const ETIQUETAS_MODALIDAD = {
 const ORIGEN_EN_PLURAL = {
     DISTRITO: 'los distritos',
     REGION: 'las regiones',
-    INTERREGIONAL: 'la etapa interregional',
+    INTERREGIONAL: 'la etapa provincial',
     NACIONAL: 'la etapa nacional',
     PERSONALIZADO: 'una etapa personalizada'
 };
@@ -48,7 +48,7 @@ export const crearEtapasJebo = (tipoCompetencia) => {
     return [
         { ...base, tipo, nombre: 'Distrital', orden: 1, ambito: 'DISTRITO', origen_tipo: 'INSCRIPCION' },
         { ...base, tipo, nombre: 'Regional', orden: 2, ambito: 'REGION', origen_tipo: 'ETAPA', origen_ambito: 'DISTRITO' },
-        { ...base, tipo, nombre: 'Interregional', orden: 3, ambito: 'INTERREGIONAL', origen_tipo: 'ETAPA', origen_ambito: 'REGION' },
+        { ...base, tipo, nombre: 'Provincial', orden: 3, ambito: 'INTERREGIONAL', origen_tipo: 'ETAPA', origen_ambito: 'REGION' },
         { ...base, tipo, nombre: 'Nacional', orden: 4, ambito: 'NACIONAL', origen_tipo: 'ETAPA', origen_ambito: 'INTERREGIONAL', es_final: true }
     ];
 };
