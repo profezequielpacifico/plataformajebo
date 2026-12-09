@@ -31,6 +31,8 @@ export const REGLAS_POR_DEFECTO = {
     avanza_si_unico: true
 };
 
+export const esEtapaNacional = (etapa) => etapa?.ambito === 'NACIONAL' || String(etapa?.nombre || '').trim().toLowerCase() === 'nacional';
+
 export function describirOrigen(etapa) {
     if (etapa.origen_tipo === 'MANUAL') return 'carga manual';
     if (etapa.origen_tipo === 'ETAPA') {
