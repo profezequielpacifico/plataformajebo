@@ -180,6 +180,8 @@ module.exports = {
       knex.raw('fecha_fin::text as fecha_fin')
     )
     .where('id_torneo', idTorneo)
+    .whereRaw("ambito IS DISTINCT FROM 'NACIONAL'")
+    .whereRaw("lower(trim(nombre)) <> 'nacional'")
     .orderBy('orden'),
 
   partidos,
