@@ -25,6 +25,8 @@ const MAPA = [
   ['etapa.routes.js | DELETE /:id', 'requireAdminOrAbove'],
   ['etapa_instancia.routes.js | GET /torneo/:torneoId', 'requireAdminOrAbove'],
   ['etapa_instancia.routes.js | GET /:id', 'requireAdminOrAbove'],
+  ['etapa_instancia.routes.js | GET /etapa/:etapaId/zonas', 'requireAdminOrAbove'],
+  ['etapa_instancia.routes.js | PUT /etapa/:etapaId/zonas', 'requireAdminOrAbove'],
   ['etapa_instancia.routes.js | POST /etapa/:etapaId/preparar', 'requireAdminOrAbove'],
   ['etapa_instancia.routes.js | POST /:id/encuentros', 'requireAdminOrAbove'],
   ['etapa_instancia.routes.js | POST /:id/participantes', 'requireAdminOrAbove'],
@@ -68,6 +70,7 @@ const MAPA = [
   ['partido.routes.js | GET /mios', 'operarPartido'],
   ['partido.routes.js | PATCH /:id/status', 'operarPartido'],
   ['partido.routes.js | PATCH /:id/result', 'operarPartido'],
+  ['partido.routes.js | PATCH /:id/no-presentacion', 'operarPartido'],
   ['evento.routes.js | POST /:id/clock', 'operarPartido'],
   ['evento.routes.js | POST /:id/events', 'operarPartido'],
   ['evento.routes.js | PATCH /:id/events/:idEvento/anular', 'operarPartido'],
@@ -124,14 +127,14 @@ describe('mapa de permisos por endpoint (F1.4)', () => {
       for (const g of guards.split(',')) conteo[g] = (conteo[g] || 0) + 1;
     }
     expect(conteo).toEqual({
-      requireAdminOrAbove: 46,
+      requireAdminOrAbove: 48,
       requireSuperAdmin: 14,
       gestionarPresentacion: 8,
-      operarPartido: 8,
+      operarPartido: 9,
       evaluarPresentacion: 4,
       gestionarEquipoPropio: 5
     });
-    expect(actual.length).toBe(85);
+    expect(actual.length).toBe(88);
   });
 
   it('ningun endpoint del mapa perdio su permiso', () => {

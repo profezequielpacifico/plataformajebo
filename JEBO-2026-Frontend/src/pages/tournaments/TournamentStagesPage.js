@@ -70,14 +70,47 @@ function ResumenReglas({ etapa }) {
     );
 }
 
-function TablaPosiciones({ detalle }) {
+const sinAcentos = (texto) => String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+const unidadDe = (disciplina) => {
+    const nombre = sinAcentos(disciplina);
+    if (/voley|voleibol/.test(nombre)) return 'sets';
+    if (nombre.includes('ringo')) return 'períodos';
+    if (nombre.includes('softbol')) return 'carreras';
+    if (/basquet|basket/.test(nombre)) return 'puntos';
+    return 'goles';
+};
+
+const etiquetaCriterio = (criterio, disciplina) => {
+    const unidad = unidadDe(disciplina);
+    return {
+        DIRECTO: 'enfrentamiento directo',
+        DIFERENCIA: `diferencia de ${unidad}`,
+        A_FAVOR: `más ${unidad} a favor`,
+        MENOS_EN_CONTRA: `menos ${unidad} en contra`,
+        OUTS: 'más outs realizados',
+        PUNTOS_A_FAVOR: 'más puntos a favor',
+        MENOS_PUNTOS_EN_CONTRA: 'menos puntos en contra',
+        DIFERENCIA_PUNTOS: 'diferencia de puntos',
+        SORTEO: 'sorteo'
+    }[criterio];
+};
+
+function TablaPosiciones({ detalle, disciplina }) {
     const evaluacion = detalle.etapa.modalidad === 'EVALUACION';
     const columnas = evaluacion
         ? ['#', 'Equipo', 'Puntaje', 'Coordinación', 'Muy bien', 'Regular', 'Estado']
         : ['#', 'Equipo', 'PJ', 'PG', 'PE', 'PP', 'GF', 'GC', 'DIF', 'Pts', 'Estado'];
-    const estadoDe = (fila) => {
+    const etiquetaDe = (fila) => {
         if (fila.clasificado) return h('span', { style: { color: '#15803d', fontWeight: 700 } }, 'Clasificado');
         return fila.empatado && detalle.pendientes === 0 ? h('span', { style: { color: '#b45309' } }, 'Empatado') : '-';
+    };
+    const estadoDe = (fila) => {
+        const criterio = etiquetaCriterio(fila.criterio_desempate, disciplina);
+        if (!criterio) return etiquetaDe(fila);
+        return h('div', null,
+            etiquetaDe(fila),
+            h('div', { style: { fontSize: '12px', color: '#6b7280' } }, `por ${criterio}`));
     };
     return h(Table, null,
         h(TableHeader, null, columnas.map((c) => h(TableHeaderCell, { key: c }, c))),
@@ -154,7 +187,7 @@ function ListaEncuentros({ detalle, onNavigate, onError, onCambio }) {
     );
 }
 
-function DetalleInstancia({ idInstancia, onCerrar, onCambio, onNavigate }) {
+function DetalleInstancia({ idInstancia, disciplina, onCerrar, onCambio, onNavigate }) {
     const [detalle, setDetalle] = useState(null);
     const [error, setError] = useState('');
     const [trabajando, setTrabajando] = useState(false);
@@ -229,7 +262,7 @@ function DetalleInstancia({ idInstancia, onCerrar, onCambio, onNavigate }) {
             `Faltan ${pendientes} encuentro(s) para poder finalizar.`),
         abierta && empate && pendientes === 0 && h('div', { style: { backgroundColor: '#fff7ed', border: '1px solid #fdba74', padding: '12px 16px', margin: '0 16px 12px', borderRadius: '6px' } },
             h('div', { style: { fontWeight: 600, color: '#9a3412', marginBottom: '8px', fontSize: '14px' } },
-                `Empate que los criterios no resuelven. Elegí ${cupos} equipo(s) después de definirlo (por ejemplo, con un sorteo):`),
+                `Sorteo: elegí el ganador. Los criterios no resuelven el empate; marcá ${cupos} equipo(s) según el resultado del sorteo:`),
             empatados.map((f) => h('label', { key: f.id_equipo, style: { display: 'block', fontSize: '14px', padding: '2px 0' } },
                 h('input', {
                     type: 'checkbox',
@@ -240,7 +273,7 @@ function DetalleInstancia({ idInstancia, onCerrar, onCambio, onNavigate }) {
                 f.equipo_nombre
             ))
         ),
-        h(TablaPosiciones, { detalle }),
+        h(TablaPosiciones, { detalle, disciplina }),
         h('h4', { style: { fontSize: '15px', fontWeight: 700, padding: '16px 16px 0', margin: 0, color: '#111827' } }, 'Encuentros'),
         h(ListaEncuentros, {
             detalle,
@@ -391,6 +424,7 @@ export function TournamentStagesPage({ onNavigate, pageParams }) {
                     idInstancia && h(DetalleInstancia, {
                         key: idInstancia,
                         idInstancia,
+                        disciplina: torneo.disciplina_nombre,
                         onCerrar: () => setIdInstancia(null),
                         onCambio: cargar,
                         onNavigate

@@ -90,6 +90,29 @@ describe('evento.service', () => {
       expect(r.id_evento).toBe(500);
     });
 
+    it('registra un out si la disciplina registra outs', async () => {
+      PR.findById.mockResolvedValue(partido({ registra_outs: true }));
+      ER.findByIdempotencyKey.mockResolvedValue(undefined);
+      ER.registrar.mockResolvedValue(EVENTO);
+
+      await eventoService.registrar(1, { id_equipo: 100, tipo_evento: 'OUT' }, { ...CTX_ARBITRO, alcance: ALCANCE });
+
+      expect(ER.registrar.mock.calls[0][1]).toMatchObject({ id_equipo: 100, tipo_evento: 'OUT' });
+    });
+
+    it('por defecto registra una anotación', async () => {
+      ER.registrar.mockResolvedValue(EVENTO);
+      await eventoService.registrar(1, { id_equipo: 100 }, { ...CTX_ARBITRO, alcance: ALCANCE });
+      expect(ER.registrar.mock.calls[0][1]).toMatchObject({ tipo_evento: 'ANOTACION' });
+    });
+
+    it('rechaza un out si la disciplina no registra outs', async () => {
+      PR.findById.mockResolvedValue(partido({ registra_outs: false }));
+      await expect(eventoService.registrar(1, { id_equipo: 100, tipo_evento: 'OUT' }, { ...CTX_ARBITRO, alcance: ALCANCE }))
+        .rejects.toThrow(/no registra outs/);
+      expect(ER.registrar).not.toHaveBeenCalled();
+    });
+
     it('un arbitro no asignado no registra', async () => {
       SR.findByPartido.mockResolvedValue([{ id_usuario: 99 }]);
 

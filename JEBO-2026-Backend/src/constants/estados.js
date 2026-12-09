@@ -28,7 +28,8 @@ const ESTADOS_EVENTO = {
 };
 
 const TIPOS_EVENTO = {
-  ANOTACION: 'ANOTACION'
+  ANOTACION: 'ANOTACION',
+  OUT: 'OUT'
 };
 
 const ROLES_ARBITRO = {
