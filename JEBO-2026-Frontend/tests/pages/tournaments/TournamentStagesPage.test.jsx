@@ -24,7 +24,7 @@ vi.mock('../../../src/services/matchService.js', () => ({
 const etapa = (extra) => ({
   id_etapa: 1,
   orden: 1,
-  nombre: 'Interregional',
+  nombre: 'Provincial',
   estado: 'En Progreso',
   modalidad: 'LIGA',
   ambito: 'INTERREGIONAL',
@@ -76,6 +76,17 @@ describe('TournamentStagesPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     stageInstanceService.getPorTorneo.mockResolvedValue({ torneo, etapas: [etapa()] });
+  });
+
+  it('no muestra la etapa nacional', async () => {
+    stageInstanceService.getPorTorneo.mockResolvedValue({ torneo, etapas: [
+      etapa(),
+      etapa({ id_etapa: 2, orden: 4, nombre: 'Nacional', ambito: 'NACIONAL', estado: 'Pendiente', instancias: [] }),
+      etapa({ id_etapa: 3, orden: 5, nombre: 'Nacional', ambito: 'PERSONALIZADO', estado: 'Pendiente', instancias: [] })
+    ] });
+    render(<TournamentStagesPage onNavigate={vi.fn()} pageParams={{ id: '5' }} />);
+    expect(await screen.findByText(/Ganar 2, empatar 1, perder 1/)).toBeInTheDocument();
+    expect(screen.queryByText('Nacional')).not.toBeInTheDocument();
   });
 
   it('muestra los puntos de la disciplina y el origen de los equipos', async () => {
