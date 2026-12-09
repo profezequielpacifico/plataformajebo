@@ -7,7 +7,7 @@ import { Modal } from '../../components/ui/Modal.js';
 import { IconArrowLeft, IconCheck, IconPlus } from '../../components/icons/index.js';
 import stageInstanceService from '../../services/stageInstanceService.js';
 import { matchService } from '../../services/matchService.js';
-import { ETIQUETAS_AMBITO, ETIQUETAS_MODALIDAD, describirOrigen } from './etapaReglas.js';
+import { ETIQUETAS_AMBITO, ETIQUETAS_MODALIDAD, describirOrigen, esEtapaNacional } from './etapaReglas.js';
 
 const { createElement: h } = React;
 
@@ -310,7 +310,8 @@ export function TournamentStagesPage({ onNavigate, pageParams }) {
 
     const cargar = useCallback(async () => {
         try {
-            const respuesta = await stageInstanceService.getPorTorneo(idTorneo);
+            const completa = await stageInstanceService.getPorTorneo(idTorneo);
+            const respuesta = { ...completa, etapas: (completa.etapas || []).filter((e) => !esEtapaNacional(e)) };
             setDatos(respuesta);
             setIdEtapa((actual) => {
                 if (actual) return actual;
