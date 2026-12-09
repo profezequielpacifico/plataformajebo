@@ -10,6 +10,7 @@ import disciplineService from '../../services/disciplineService.js';
 import regionService from '../../services/regionService.js';
 import stageService from '../../services/stageService.js';
 import stageInstanceService from '../../services/stageInstanceService.js';
+import { esEtapaNacional } from '../tournaments/etapaReglas.js';
 
 const { createElement: h } = React;
 
@@ -41,8 +42,6 @@ const estadoDotStyle = (estado, active) => ({
     borderRadius: '50%',
     backgroundColor: active ? '#ffffff' : (ESTADO_ETAPA_COLOR[estado] || '#9ca3af')
 });
-
-const esNacional = (etapa) => etapa.ambito === 'NACIONAL' || String(etapa.nombre || '').trim().toLowerCase() === 'nacional';
 
 const etapasCandidatas = (etapas) => {
     const porOrdenDesc = etapas.slice().sort((a, b) => (b.orden || 0) - (a.orden || 0));
@@ -140,7 +139,7 @@ export function StandingsPage() {
         let vigente = true;
         stageService.getAll({ id_torneo: selectedTournament })
             .then(async res => {
-                const propias = listaDe(res).filter(e => String(e.id_torneo) === String(selectedTournament) && !esNacional(e));
+                const propias = listaDe(res).filter(e => String(e.id_torneo) === String(selectedTournament) && !esEtapaNacional(e));
                 if (!vigente) return;
                 setStages(propias.slice().sort((a, b) => (a.orden || 0) - (b.orden || 0)));
                 const elegida = await etapaParaMostrar(propias);
