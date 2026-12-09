@@ -151,6 +151,17 @@ describe('API publica de solo lectura', () => {
     expect(inexistente.status).toBe(404);
   });
 
+  it('no publica la etapa nacional', async () => {
+    const porAmbito = await insertar('etapa', { id_torneo: ids.torneoFutbol, nombre: 'Final del país', orden: 4, ambito: 'NACIONAL' }, 'id_etapa');
+    const porNombre = await insertar('etapa', { id_torneo: ids.torneoFutbol, nombre: 'Nacional', orden: 5 }, 'id_etapa');
+    try {
+      const res = await request(app).get(`/public/tournaments/${ids.torneoFutbol}/stages`);
+      expect(res.body.data.map((e) => e.id_etapa)).toEqual([ids.etapa]);
+    } finally {
+      await knex('etapa').whereIn('id_etapa', [porAmbito, porNombre]).del();
+    }
+  });
+
   it('arma el partido con fecha, hora, cancha y equipos, ordenado cronologicamente', async () => {
     const res = await fixture({ id_torneo: ids.torneoFutbol });
     expect(res.status).toBe(200);
