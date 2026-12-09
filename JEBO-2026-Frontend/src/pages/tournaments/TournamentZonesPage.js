@@ -5,6 +5,7 @@ import tournamentService from '../../services/tournamentService.js';
 import stageService from '../../services/stageService.js';
 import regionService from '../../services/regionService.js';
 import stageInstanceService from '../../services/stageInstanceService.js';
+import { esEtapaNacional } from './etapaReglas.js';
 
 const { createElement: h } = React;
 
@@ -232,7 +233,7 @@ export function TournamentZonesPage() {
         stageService.getAll({ id_torneo: valor })
             .then(res => {
                 const propias = lista(res)
-                    .filter(e => String(e.id_torneo) === String(valor))
+                    .filter(e => String(e.id_torneo) === String(valor) && !esEtapaNacional(e))
                     .sort((a, b) => (a.orden || 0) - (b.orden || 0));
                 setEtapas(propias);
                 const sugerida = propias.find(e => e.ambito === 'INTERREGIONAL') || propias[0];
