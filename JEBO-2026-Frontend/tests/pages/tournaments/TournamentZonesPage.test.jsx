@@ -27,7 +27,9 @@ const TORNEOS = [
 
 const ETAPAS = [
   { id_etapa: 16, id_torneo: 4, nombre: 'Nacional', orden: 4, estado: 'Pendiente', ambito: 'NACIONAL' },
-  { id_etapa: 15, id_torneo: 4, nombre: 'Interregional', orden: 3, estado: 'En Progreso', ambito: 'INTERREGIONAL' }
+  { id_etapa: 15, id_torneo: 4, nombre: 'Provincial', orden: 3, estado: 'En Progreso', ambito: 'INTERREGIONAL' },
+  { id_etapa: 14, id_torneo: 4, nombre: 'Regional', orden: 2, estado: 'Finalizada', ambito: 'REGION' },
+  { id_etapa: 17, id_torneo: 4, nombre: 'Nacional', orden: 5, estado: 'Pendiente' }
 ];
 
 describe('TournamentZonesPage', () => {
@@ -84,11 +86,19 @@ describe('TournamentZonesPage', () => {
     expect(screen.getByText('Zonas de Round Robin de Ringo precargadas: revisalas y guardá')).toBeInTheDocument();
   });
 
+  it('no ofrece la etapa nacional', async () => {
+    await elegirTorneo();
+    const opciones = within(screen.getByLabelText('Etapa')).getAllByRole('option').map(o => o.value);
+    expect(opciones).not.toContain('16');
+    expect(opciones).not.toContain('17');
+    expect(opciones).toEqual(expect.arrayContaining(['14', '15']));
+  });
+
   it('precarga las mismas zonas en cualquier etapa', async () => {
     await elegirTorneo();
-    await userEvent.selectOptions(screen.getByLabelText('Etapa'), '16');
+    await userEvent.selectOptions(screen.getByLabelText('Etapa'), '14');
 
-    await waitFor(() => expect(stageInstanceService.getZonas).toHaveBeenCalledWith('16'));
+    await waitFor(() => expect(stageInstanceService.getZonas).toHaveBeenCalledWith('14'));
     await waitFor(() => expect(chipsElegidos('Zona C')).toEqual([3, 8, 13, 18, 23]));
   });
 
