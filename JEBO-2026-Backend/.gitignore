@@ -15,3 +15,5 @@ dump_data.json
 graphify-out/
 
 uploads/
+
+database/*.sql
